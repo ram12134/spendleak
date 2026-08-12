@@ -23,18 +23,69 @@ function Brand({ size = 'default' }: { size?: 'default' | 'hero' }) {
 }
 
 function Login({ onDone }: { onDone: () => void }) {
-  const [mode, setMode] = useState<'login' | 'signup'>('login');
-  const [f, setF] = useState({ name: '', email: '', password: '' });
+  const [mode, setMode] = useState<'login' | 'signup' | 'otp'>('login');
+  const [f, setF] = useState({ name: '', email: '', password: '', code: '' });
   const [err, setErr] = useState('');
-  const submit = async () => {
+  const [info, setInfo] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [devOtp, setDevOtp] = useState('');
+
+  const submitLogin = async () => {
+    setBusy(true);
+    setErr('');
     try {
-      const r = mode === 'login' ? await api.login(f) : await api.signup(f);
+      const r = await api.login(f);
       setToken(r.token);
       onDone();
     } catch (e: any) {
       setErr(e.message || 'Something went wrong');
+    } finally {
+      setBusy(false);
     }
   };
+
+  const sendOtp = async () => {
+    setBusy(true);
+    setErr('');
+    setInfo('');
+    setDevOtp('');
+    try {
+      const r = await api.sendSignupOtp({ name: f.name, email: f.email, password: f.password });
+      setMode('otp');
+      setInfo(r.delivered
+        ? `We sent a 6-digit code to ${r.email}`
+        : `Email delivery is not configured on the server. Use the preview code below.`);
+      if (r.devOtp) setDevOtp(r.devOtp);
+    } catch (e: any) {
+      setErr(e.message || 'Something went wrong');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const verifyOtp = async () => {
+    setBusy(true);
+    setErr('');
+    try {
+      const r = await api.verifySignup({ email: f.email, code: f.code });
+      setToken(r.token);
+      onDone();
+    } catch (e: any) {
+      setErr(e.message || 'Something went wrong');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const title =
+    mode === 'login' ? 'Welcome back' : mode === 'otp' ? 'Verify your email' : 'Create your account';
+  const sub =
+    mode === 'login'
+      ? 'Sign in to your fraud console'
+      : mode === 'otp'
+        ? `Enter the code we sent to ${f.email}`
+        : 'Add companies, drop the snippet, catch the leak';
+
   return (
     <div className="auth-shell">
       <header className="auth-header">
@@ -63,35 +114,89 @@ function Login({ onDone }: { onDone: () => void }) {
         </section>
         <section className="auth-panel">
           <div className="auth-card">
-            <h2>{mode === 'login' ? 'Welcome back' : 'Create your account'}</h2>
-            <p className="sub">
-              {mode === 'login'
-                ? 'Sign in to your fraud console'
-                : 'Add companies, drop the snippet, catch the leak'}
-            </p>
+            <h2>{title}</h2>
+            <p className="sub">{sub}</p>
             {mode === 'signup' && (
               <div className="field">
                 <label>Full name</label>
                 <input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Your name" />
               </div>
             )}
-            <div className="field">
-              <label>Email</label>
-              <input value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} placeholder="you@company.com" />
-            </div>
-            <div className="field">
-              <label>Password</label>
-              <input type="password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} placeholder="••••••••" />
-            </div>
+            {mode !== 'otp' && (
+              <>
+                <div className="field">
+                  <label>Email</label>
+                  <input value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} placeholder="you@company.com" />
+                </div>
+                <div className="field">
+                  <label>Password</label>
+                  <input type="password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} placeholder="At least 8 characters" />
+                </div>
+              </>
+            )}
+            {mode === 'otp' && (
+              <div className="field">
+                <label>Verification code</label>
+                <input
+                  value={f.code}
+                  onChange={(e) => setF({ ...f, code: e.target.value.replace(/\D/g, '').slice(0, 6) })}
+                  placeholder="6-digit code"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                />
+              </div>
+            )}
+            {info && <p className="sub" style={{ marginTop: 0 }}>{info}</p>}
+            {devOtp && (
+              <p className="sub" style={{ marginTop: 0 }}>
+                Preview code: <span className="mono">{devOtp}</span>
+              </p>
+            )}
             {err && <div className="error">{err}</div>}
-            <button className="primary" style={{ width: '100%' }} onClick={submit}>
-              {mode === 'login' ? 'Sign in' : 'Get started'}
+            <button
+              className="primary"
+              style={{ width: '100%' }}
+              disabled={busy}
+              onClick={() => {
+                if (mode === 'login') return submitLogin();
+                if (mode === 'signup') return sendOtp();
+                return verifyOtp();
+              }}
+            >
+              {busy
+                ? 'Please wait…'
+                : mode === 'login'
+                  ? 'Sign in'
+                  : mode === 'otp'
+                    ? 'Verify & create account'
+                    : 'Send verification code'}
             </button>
             <div className="auth-switch">
-              {mode === 'login' ? 'No account? ' : 'Have an account? '}
-              <button type="button" onClick={() => { setMode(mode === 'login' ? 'signup' : 'login'); setErr(''); }}>
-                {mode === 'login' ? 'Sign up' : 'Sign in'}
-              </button>
+              {mode === 'otp' ? (
+                <>
+                  Wrong email?{' '}
+                  <button type="button" onClick={() => { setMode('signup'); setErr(''); setInfo(''); setDevOtp(''); setF({ ...f, code: '' }); }}>
+                    Go back
+                  </button>
+                  {' · '}
+                  <button type="button" disabled={busy} onClick={sendOtp}>Resend code</button>
+                </>
+              ) : (
+                <>
+                  {mode === 'login' ? 'No account? ' : 'Have an account? '}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMode(mode === 'login' ? 'signup' : 'login');
+                      setErr('');
+                      setInfo('');
+                      setDevOtp('');
+                    }}
+                  >
+                    {mode === 'login' ? 'Sign up' : 'Sign in'}
+                  </button>
+                </>
+              )}
             </div>
           </div>
         </section>

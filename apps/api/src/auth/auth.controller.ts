@@ -7,9 +7,22 @@ import { JwtAuthGuard } from './guards';
 export class AuthController {
   constructor(private auth: AuthService, private keys: KeysService) {}
 
+  /** Step 1: validate details, email a 6-digit OTP (pending signup held in Redis). */
+  @Post('auth/signup/send-otp')
+  sendSignupOtp(@Body() b: { email: string; name: string; password: string }) {
+    return this.auth.sendSignupOtp(b.email, b.name, b.password);
+  }
+
+  /** Step 2: verify OTP and create the account. */
+  @Post('auth/signup/verify')
+  verifySignup(@Body() b: { email: string; code: string }) {
+    return this.auth.verifySignupOtp(b.email, b.code);
+  }
+
+  /** Back-compat: same as send-otp (does not create the user until verify). */
   @Post('auth/signup')
   signup(@Body() b: { email: string; name: string; password: string }) {
-    return this.auth.signup(b.email, b.name, b.password);
+    return this.auth.sendSignupOtp(b.email, b.name, b.password);
   }
 
   @Post('auth/login')

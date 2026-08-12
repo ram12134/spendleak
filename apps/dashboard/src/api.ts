@@ -23,12 +23,20 @@ async function req(path: string, opts: RequestInit = {}, workspaceId?: string) {
     setToken(null);
     location.reload();
   }
-  if (!res.ok) throw new Error((await res.json().catch(() => ({})))?.message || `HTTP ${res.status}`);
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    const msg = body?.message;
+    throw new Error(Array.isArray(msg) ? msg.join(', ') : msg || `HTTP ${res.status}`);
+  }
   if (res.status === 204) return null;
   return res.json();
 }
 
 export const api = {
+  sendSignupOtp: (b: { email: string; name: string; password: string }) =>
+    req('/auth/signup/send-otp', { method: 'POST', body: JSON.stringify(b) }),
+  verifySignup: (b: { email: string; code: string }) =>
+    req('/auth/signup/verify', { method: 'POST', body: JSON.stringify(b) }),
   signup: (b: object) => req('/auth/signup', { method: 'POST', body: JSON.stringify(b) }),
   login: (b: object) => req('/auth/login', { method: 'POST', body: JSON.stringify(b) }),
   workspaces: () => req('/workspaces'),
