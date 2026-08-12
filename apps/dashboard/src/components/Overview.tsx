@@ -21,7 +21,7 @@ export function Overview({ workspaceId }: { workspaceId: string }) {
     });
   }, [workspaceId]);
 
-  if (!o) return <p>Loading…</p>;
+  if (!o) return <p className="loading">Loading metrics…</p>;
   const { paid, organic, leak } = o;
   const pct = (n: number) => (paid.total ? (n / paid.total) * 100 : 0);
 
@@ -29,53 +29,64 @@ export function Overview({ workspaceId }: { workspaceId: string }) {
     <>
       <div className="grid">
         <div className="card">
-          <div className="label">Organic users · {o.windowDays}d</div>
+          <div className="label">Organic · {o.windowDays}d</div>
           <div className="big">{organic.verified.toLocaleString('en-IN')}</div>
-          <div style={{ color: 'var(--muted)', fontSize: 12 }}>{organic.flagged} flagged as non-human</div>
+          <div className="hint">{organic.flagged} flagged as non-human</div>
         </div>
         <div className="card">
-          <div className="label">Paid users · verified</div>
+          <div className="label">Paid · verified</div>
           <div className="big" style={{ color: 'var(--organic)' }}>{paid.verified.toLocaleString('en-IN')}</div>
-          <div style={{ color: 'var(--muted)', fontSize: 12 }}>real humans your ads brought in</div>
+          <div className="hint">real humans your ads brought in</div>
         </div>
         <div className="card">
           <div className="label">Fraud paid clicks</div>
           <div className="big" style={{ color: 'var(--leak)' }}>{leak.fraudClicks.toLocaleString('en-IN')}</div>
-          <div style={{ color: 'var(--muted)', fontSize: 12 }}>{leak.leakRatePct}% of paid traffic</div>
+          <div className="hint">{leak.leakRatePct}% of paid traffic</div>
         </div>
         <div className="card">
           <div className="label">Estimated leak</div>
           <div className="big leak-amount">₹{leak.estLossInr.toLocaleString('en-IN')}</div>
-          <div style={{ color: 'var(--muted)', fontSize: 12 }}>at ₹{leak.estCpcInr}/click</div>
+          <div className="hint">at ₹{leak.estCpcInr}/click</div>
         </div>
       </div>
 
       <div className="card leak-strip" style={{ marginTop: 16 }}>
         <div className="label">Where your paid traffic goes</div>
-        <div className="bar" style={{ marginTop: 10 }} role="img"
-          aria-label={`Verified ${paid.verified}, suspicious ${paid.suspicious}, fraud ${paid.fraud}`}>
+        <div
+          className="bar"
+          style={{ marginTop: 12 }}
+          role="img"
+          aria-label={`Verified ${paid.verified}, suspicious ${paid.suspicious}, fraud ${paid.fraud}`}
+        >
           <div className="seg verified" style={{ width: `${pct(paid.verified)}%` }} />
           <div className="seg suspicious" style={{ width: `${pct(paid.suspicious)}%` }} />
           <div className="seg fraud" style={{ width: `${pct(paid.fraud)}%` }} />
         </div>
         <div className="legend">
-          <span><span className="dot" style={{ background: 'var(--organic)' }} />Verified paid · {paid.verified}</span>
+          <span><span className="dot" style={{ background: 'var(--organic)' }} />Verified · {paid.verified}</span>
           <span><span className="dot" style={{ background: 'var(--warn)' }} />Suspicious · {paid.suspicious}</span>
-          <span><span className="dot" style={{ background: 'var(--leak)' }} />Fraud (the leak) · {paid.fraud}</span>
+          <span><span className="dot" style={{ background: 'var(--leak)' }} />Fraud · {paid.fraud}</span>
         </div>
       </div>
 
-      <div className="card" style={{ marginTop: 16, height: 300 }}>
+      <div className="card" style={{ marginTop: 16, height: 320 }}>
         <div className="label">Daily traffic · last 14 days</div>
         <ResponsiveContainer width="100%" height="88%">
           <LineChart data={series}>
-            <XAxis dataKey="day" fontSize={11} />
-            <YAxis fontSize={11} allowDecimals={false} />
-            <Tooltip />
-            <Legend />
-            <Line dataKey="organic" name="Organic" stroke="#2e7d5b" strokeWidth={2} dot={false} />
-            <Line dataKey="paidVerified" name="Paid (verified)" stroke="#3457d5" strokeWidth={2} dot={false} />
-            <Line dataKey="fraud" name="Fraud" stroke="#b7332c" strokeWidth={2} dot={false} />
+            <XAxis dataKey="day" fontSize={11} stroke="#6f7875" tick={{ fill: '#9aa3a0' }} />
+            <YAxis fontSize={11} allowDecimals={false} stroke="#6f7875" tick={{ fill: '#9aa3a0' }} />
+            <Tooltip
+              contentStyle={{
+                background: '#1f2425',
+                border: '1px solid rgba(255,255,255,0.1)',
+                borderRadius: 10,
+                color: '#f4f7f5',
+              }}
+            />
+            <Legend wrapperStyle={{ color: '#9aa3a0' }} />
+            <Line dataKey="organic" name="Organic" stroke="#5ddea3" strokeWidth={2.5} dot={false} />
+            <Line dataKey="paidVerified" name="Paid (verified)" stroke="#7aa2ff" strokeWidth={2.5} dot={false} />
+            <Line dataKey="fraud" name="Fraud" stroke="#ff6b61" strokeWidth={2.5} dot={false} />
           </LineChart>
         </ResponsiveContainer>
       </div>

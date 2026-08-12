@@ -14,34 +14,41 @@ export function IpsTable({ workspaceId }: { workspaceId: string }) {
 
   return (
     <div className="card">
-      <h3 style={{ marginBottom: 4 }}>IPs causing the leak</h3>
-      <p style={{ color: 'var(--muted)', marginTop: 0 }}>
-        Ranked by fraud volume over the last 7 days. Blocking drops their events at ingestion.
-      </p>
       {rows.length === 0 ? (
-        <p style={{ color: 'var(--muted)' }}>No offending IPs yet. Once the snippet is live, repeat offenders show up here.</p>
+        <p style={{ color: 'var(--muted)', margin: 0 }}>
+          No offending IPs yet. Once the snippet is live, repeat offenders show up here.
+        </p>
       ) : (
-        <table>
-          <thead>
-            <tr><th>IP</th><th>Events</th><th>Fraud</th><th>Avg score</th><th>Last seen</th><th></th></tr>
-          </thead>
-          <tbody>
-            {rows.map((r) => (
-              <tr key={r.ip}>
-                <td className="mono">{r.ip}</td>
-                <td>{r.events}</td>
-                <td style={{ color: 'var(--leak)', fontWeight: 600 }}>{r.fraudEvents}</td>
-                <td className="mono">{r.avgScore}</td>
-                <td>{new Date(r.lastSeen).toLocaleString('en-IN')}</td>
-                <td>
-                  <button className={r.blocked ? '' : 'danger'} onClick={() => toggle(r)}>
-                    {r.blocked ? 'Unblock' : 'Block IP'}
-                  </button>
-                </td>
+        <div style={{ overflowX: 'auto' }}>
+          <table>
+            <thead>
+              <tr>
+                <th>IP</th>
+                <th>Events</th>
+                <th>Fraud</th>
+                <th>Avg score</th>
+                <th>Last seen</th>
+                <th></th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.ip}>
+                  <td className="mono">{r.ip}</td>
+                  <td>{r.events}</td>
+                  <td style={{ color: 'var(--leak)', fontWeight: 700 }}>{r.fraudEvents}</td>
+                  <td className="mono">{r.avgScore}</td>
+                  <td style={{ color: 'var(--muted)' }}>{new Date(r.lastSeen).toLocaleString('en-IN')}</td>
+                  <td>
+                    <button className={r.blocked ? 'ghost' : 'danger-outline'} onClick={() => toggle(r)}>
+                      {r.blocked ? 'Unblock' : 'Block IP'}
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </div>
   );
