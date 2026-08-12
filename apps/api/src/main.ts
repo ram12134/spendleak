@@ -1,4 +1,4 @@
-import { NestFactory } from '@nestjs/core';
+﻿import { NestFactory } from '@nestjs/core';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module';
 import { json } from 'express';
@@ -8,16 +8,22 @@ import * as path from 'path';
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
   app.use(json({ limit: '64kb' }));
-  // Dashboard origin gets credentials; /v1/collect + /s/*.js are open CORS (any customer site).
   app.enableCors({
     origin: (origin, cb) => cb(null, true),
     credentials: true,
   });
 
-  // Hosted mode: serve the Vite build from the same origin as the API.
   const dashDist = path.join(process.cwd(), '..', 'dashboard', 'dist');
   if (fs.existsSync(dashDist)) {
     app.useStaticAssets(dashDist);
+  }
+
+  const port = Number(process.env.PORT || 4000);
+  await app.listen(port, '0.0.0.0');
+  console.log(`SpendLeak API on :${port}`);
+
+  // SPA fallback AFTER Nest routes are bound so /health and API routes win.
+  if (fs.existsSync(dashDist)) {
     const indexHtml = path.join(dashDist, 'index.html');
     const http = app.getHttpAdapter().getInstance();
     http.get('*', (req: any, res: any, next: any) => {
@@ -26,7 +32,8 @@ async function bootstrap() {
         req.path.startsWith('/workspaces') ||
         req.path.startsWith('/v1') ||
         req.path.startsWith('/s/') ||
-        req.path.startsWith('/.well-known')
+        req.path.startsWith('/.well-known') ||
+        req.path.startsWith('/health')
       ) {
         return next();
       }
@@ -34,9 +41,5 @@ async function bootstrap() {
       return next();
     });
   }
-
-  const port = Number(process.env.PORT || 4000);
-  await app.listen(port, '0.0.0.0');
-  console.log(`SpendLeak API on :${port}`);
 }
 bootstrap();
