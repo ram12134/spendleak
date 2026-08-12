@@ -6,9 +6,9 @@ import { Install } from './components/Install';
 
 type Workspace = { id: string; name: string; role: string; trackingKey: string; estCpcInr: number };
 
-function Brand() {
+function Brand({ size = 'default' }: { size?: 'default' | 'hero' }) {
   return (
-    <div className="brand-row">
+    <div className={`brand-row ${size === 'hero' ? 'brand-hero' : ''}`}>
       <div className="brand-mark" aria-hidden>◈</div>
       <div className="brand-text">
         <strong>SpendLeak</strong>
@@ -33,8 +33,10 @@ function Login({ onDone }: { onDone: () => void }) {
   };
   return (
     <div className="auth-shell">
+      <div className="auth-logo">
+        <Brand size="hero" />
+      </div>
       <section className="auth-marketing">
-        <Brand />
         <div className="auth-badge">Ad spend protection</div>
         <h1>Stop the <span>silent leak</span> in your ads.</h1>
         <p className="lead">
