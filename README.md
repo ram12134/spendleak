@@ -1,6 +1,6 @@
-# SpendLeak
+﻿# SpendLeak
 
-Multi-tenant ad fraud detection for SMB advertisers. Add multiple companies as workspaces, switch between their dashboards, drop a tracking snippet on each site, and see organic vs verified-paid vs fraud traffic — plus the IPs causing the leak, with one-click blocking.
+Multi-tenant ad fraud detection for SMB advertisers. Add multiple companies as workspaces, switch between their dashboards, drop a tracking snippet on each site, and see organic vs verified-paid vs fraud traffic ΓÇö plus the IPs causing the leak, with one-click blocking.
 
 ## Architecture
 
@@ -11,11 +11,11 @@ apps/dashboard  React + Vite + Recharts
 
 **Auth (STUDIO-259 pattern):**
 - EdDSA (Ed25519) signed JWTs, JWKS published at `/.well-known/jwks.json` so any downstream service can verify tokens offline.
-- Redis permission-version counters: `pv:user:{id}` (embedded in the JWT, checked by `JwtAuthGuard` — bump = logout everywhere) and `pv:ws:{ws}:{uid}` (bumped on role change/removal — cached membership is invalidated on the *next request*, no token blocklist needed).
-- Guard hierarchy: `JwtAuthGuard` → `WorkspaceGuard` (`x-workspace-id` header or route param) → `@RequirePermissions(...)` per route.
+- Redis permission-version counters: `pv:user:{id}` (embedded in the JWT, checked by `JwtAuthGuard` ΓÇö bump = logout everywhere) and `pv:ws:{ws}:{uid}` (bumped on role change/removal ΓÇö cached membership is invalidated on the *next request*, no token blocklist needed).
+- Guard hierarchy: `JwtAuthGuard` ΓåÆ `WorkspaceGuard` (`x-workspace-id` header or route param) ΓåÆ `@RequirePermissions(...)` per route.
 - Invite acceptance is bound to the invitee's authenticated email (closes the unverified-invite takeover hole). Role changes are transactional and audit-logged; OWNER can't be escalated or removed via the API.
 
-**Multi-tenancy:** every company = a `Workspace`. A user can belong to many with different roles (OWNER / ADMIN / ANALYST / VIEWER). The dashboard switcher just changes the `x-workspace-id` header — all queries are workspace-scoped.
+**Multi-tenancy:** every company = a `Workspace`. A user can belong to many with different roles (OWNER / ADMIN / ANALYST / VIEWER). The dashboard switcher just changes the `x-workspace-id` header ΓÇö all queries are workspace-scoped.
 
 **Tracking:** each workspace gets a public `trackingKey`. Customers paste:
 
@@ -25,7 +25,7 @@ apps/dashboard  React + Vite + Recharts
 
 The snippet (dependency-free, <2KB) sends a page-view with client signals (webdriver flag, plugins, screen, timezone/language, fingerprint hash) and a one-time human-interaction beacon on first mousemove/scroll/touch/keydown.
 
-**Fraud scoring (0–100):** paid vs organic is classified from `gclid`/`fbclid`/`msclkid`/`utm_medium`. Score adds up: bot UA / webdriver (+40–45), datacenter IP (+25), per-IP click velocity via Redis sliding counters (+15–30), one IP cycling many click IDs (+15–30), impossible viewport, tz/lang mismatch, paid-with-no-referrer. `>=70 FRAUD`, `40–69 SUSPICIOUS`. **Leak ₹ = fraud paid clicks × workspace est. CPC.**
+**Fraud scoring (0ΓÇô100):** paid vs organic is classified from `gclid`/`fbclid`/`msclkid`/`utm_medium`. Score adds up: bot UA / webdriver (+40ΓÇô45), datacenter IP (+25), per-IP click velocity via Redis sliding counters (+15ΓÇô30), one IP cycling many click IDs (+15ΓÇô30), impossible viewport, tz/lang mismatch, paid-with-no-referrer. `>=70 FRAUD`, `40ΓÇô69 SUSPICIOUS`. **Leak Γé╣ = fraud paid clicks ├ù workspace est. CPC.**
 
 **Blocking:** blocked IPs live in Postgres + a Redis set per workspace; `/v1/collect` drops their events at ingestion (204, nothing stored).
 
@@ -45,7 +45,7 @@ npm install
 npm run dev                     # :5173
 ```
 
-Sign up → “+ Add company” → grab the snippet from the Install tab.
+Sign up ΓåÆ ΓÇ£+ Add companyΓÇ¥ ΓåÆ grab the snippet from the Install tab.
 
 ## Generate demo traffic
 
@@ -57,11 +57,11 @@ KEY=sl_yourkey API=http://localhost:4000
 curl -s $API/v1/collect -H 'Content-Type: application/json' -d "{\"k\":\"$KEY\",\"u\":\"https://site.in/\",\"r\":\"https://google.com\",\"tz\":\"Asia/Kolkata\",\"lang\":\"en-IN\",\"sw\":1920,\"sh\":1080,\"pl\":3}"
 # clean paid
 curl -s $API/v1/collect -H 'Content-Type: application/json' -d "{\"k\":\"$KEY\",\"u\":\"https://site.in/?gclid=abc123\",\"r\":\"https://google.com\",\"tz\":\"Asia/Kolkata\",\"lang\":\"en-IN\",\"sw\":1440,\"sh\":900,\"pl\":2}"
-# fraud paid (webdriver + burst) — run this loop a few times
+# fraud paid (webdriver + burst) ΓÇö run this loop a few times
 for i in $(seq 1 8); do curl -s $API/v1/collect -H 'Content-Type: application/json' -H 'User-Agent: HeadlessChrome' -d "{\"k\":\"$KEY\",\"u\":\"https://site.in/?gclid=bot$i\",\"wd\":true,\"pl\":0,\"sw\":800,\"sh\":600}"; done
 ```
 
-The fraud IP will show under **Offending IPs** — block it and re-run the loop to confirm events get dropped.
+The fraud IP will show under **Offending IPs** ΓÇö block it and re-run the loop to confirm events get dropped.
 
 ## Production notes
 
