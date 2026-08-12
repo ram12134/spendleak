@@ -18,11 +18,9 @@ async function bootstrap() {
     app.useStaticAssets(dashDist);
   }
 
-  const port = Number(process.env.PORT || 4000);
-  await app.listen(port, '0.0.0.0');
-  console.log(`SpendLeak API on :${port}`);
+  await app.init();
 
-  // SPA fallback AFTER Nest routes are bound so /health and API routes win.
+  // SPA fallback after Nest routes exist; skip API paths.
   if (fs.existsSync(dashDist)) {
     const indexHtml = path.join(dashDist, 'index.html');
     const http = app.getHttpAdapter().getInstance();
@@ -41,5 +39,9 @@ async function bootstrap() {
       return next();
     });
   }
+
+  const port = Number(process.env.PORT || 4000);
+  await app.listen(port, '0.0.0.0');
+  console.log(`SpendLeak API on :${port}`);
 }
 bootstrap();
