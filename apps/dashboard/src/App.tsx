@@ -54,8 +54,11 @@ function Login({ onDone }: { onDone: () => void }) {
       setMode('otp');
       setInfo(r.delivered
         ? `We sent a 6-digit code to ${r.email}`
-        : `Email delivery is not configured on the server. Use the preview code below.`);
-      if (r.devOtp) setDevOtp(r.devOtp);
+        : `Couldn’t deliver email yet — use the code shown below (also check spam).`);
+      if (r.devOtp) {
+        setDevOtp(r.devOtp);
+        setF((prev) => ({ ...prev, code: r.devOtp }));
+      }
     } catch (e: any) {
       setErr(e.message || 'Something went wrong');
     } finally {

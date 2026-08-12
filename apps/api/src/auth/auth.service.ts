@@ -60,7 +60,9 @@ export class AuthService {
     await this.redis.set(rlKey, '1', 'EX', this.resendCooldownSec);
 
     const { delivered } = await this.mail.sendSignupOtp(email, code);
-    const allowPreview = !this.mail.configured || process.env.OTP_DEV_PREVIEW === 'true';
+    // Show on-screen code when mail isn't configured, send failed, or preview forced.
+    const allowPreview =
+      !delivered || !this.mail.configured || process.env.OTP_DEV_PREVIEW === 'true';
 
     return {
       ok: true,
