@@ -73,20 +73,20 @@ export function Overview({ workspaceId }: { workspaceId: string }) {
         <div className="label">Daily traffic · last 14 days</div>
         <ResponsiveContainer width="100%" height="88%">
           <LineChart data={series}>
-            <XAxis dataKey="day" fontSize={11} stroke="#6f7875" tick={{ fill: '#9aa3a0' }} />
-            <YAxis fontSize={11} allowDecimals={false} stroke="#6f7875" tick={{ fill: '#9aa3a0' }} />
+            <XAxis dataKey="day" fontSize={11} stroke="#64748b" tick={{ fill: '#94a3b8' }} />
+            <YAxis fontSize={11} allowDecimals={false} stroke="#64748b" tick={{ fill: '#94a3b8' }} />
             <Tooltip
               contentStyle={{
-                background: '#1f2425',
-                border: '1px solid rgba(255,255,255,0.1)',
+                background: '#151c2c',
+                border: '1px solid rgba(148,163,184,0.2)',
                 borderRadius: 10,
-                color: '#f4f7f5',
+                color: '#f1f5f9',
               }}
             />
-            <Legend wrapperStyle={{ color: '#9aa3a0' }} />
-            <Line dataKey="organic" name="Organic" stroke="#5ddea3" strokeWidth={2.5} dot={false} />
-            <Line dataKey="paidVerified" name="Paid (verified)" stroke="#7aa2ff" strokeWidth={2.5} dot={false} />
-            <Line dataKey="fraud" name="Fraud" stroke="#ff6b61" strokeWidth={2.5} dot={false} />
+            <Legend wrapperStyle={{ color: '#94a3b8' }} />
+            <Line dataKey="organic" name="Organic" stroke="#3dff9a" strokeWidth={2.5} dot={false} />
+            <Line dataKey="paidVerified" name="Paid (verified)" stroke="#6ec8ff" strokeWidth={2.5} dot={false} />
+            <Line dataKey="fraud" name="Fraud" stroke="#ff6b7a" strokeWidth={2.5} dot={false} />
           </LineChart>
         </ResponsiveContainer>
       </div>

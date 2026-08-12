@@ -8,7 +8,7 @@ import { SpendLeakLogo } from './components/SpendLeakLogo';
 type Workspace = { id: string; name: string; role: string; trackingKey: string; estCpcInr: number };
 
 function Brand({ size = 'default' }: { size?: 'default' | 'hero' }) {
-  const mark = size === 'hero' ? 44 : 32;
+  const mark = size === 'hero' ? 48 : 32;
   return (
     <div className={`brand-row ${size === 'hero' ? 'brand-hero' : ''}`}>
       <div className="brand-mark" aria-hidden>
