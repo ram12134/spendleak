@@ -9,10 +9,14 @@ type Workspace = { id: string; name: string; role: string; trackingKey: string; 
 function Brand({ size = 'default' }: { size?: 'default' | 'hero' }) {
   return (
     <div className={`brand-row ${size === 'hero' ? 'brand-hero' : ''}`}>
-      <div className="brand-mark" aria-hidden>◈</div>
+      <div className="brand-mark" aria-hidden>
+        <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden>
+          <path d="M9 1.5L16.5 9L9 16.5L1.5 9L9 1.5Z" fill="currentColor" />
+        </svg>
+      </div>
       <div className="brand-text">
         <strong>SpendLeak</strong>
-        <span>Ad fraud console</span>
+        {size !== 'hero' && <span>Ad fraud console</span>}
       </div>
     </div>
   );
@@ -33,63 +37,65 @@ function Login({ onDone }: { onDone: () => void }) {
   };
   return (
     <div className="auth-shell">
-      <div className="auth-logo">
+      <header className="auth-header">
         <Brand size="hero" />
-      </div>
-      <section className="auth-marketing">
-        <div className="auth-badge">Ad spend protection</div>
-        <h1>Stop the <span>silent leak</span> in your ads.</h1>
-        <p className="lead">
-          Multi-tenant fraud detection for SMB advertisers. See organic vs verified-paid vs fraud —
-          and block the IPs draining your budget.
-        </p>
-        <div className="auth-stats">
-          <div><strong>0–100</strong><span>fraud score</span></div>
-          <div><strong>&lt;2KB</strong><span>tracking snippet</span></div>
-          <div><strong>1-click</strong><span>IP blocking</span></div>
-        </div>
-        <div className="auth-connects">Works with</div>
-        <div className="auth-connects-row">
-          <span>Google Ads</span>
-          <span>Meta</span>
-          <span>Microsoft Ads</span>
-          <span>TikTok</span>
-        </div>
-      </section>
-      <section className="auth-panel">
-        <div className="auth-card">
-          <h2>{mode === 'login' ? 'Welcome back' : 'Create your account'}</h2>
-          <p className="sub">
-            {mode === 'login'
-              ? 'Sign in to your fraud console'
-              : 'Add companies, drop the snippet, catch the leak'}
+      </header>
+      <div className="auth-body">
+        <section className="auth-marketing">
+          <div className="auth-badge">Ad spend protection</div>
+          <h1>Stop the <span>silent leak</span> in your ads.</h1>
+          <p className="lead">
+            Multi-tenant fraud detection for SMB advertisers. See organic vs verified-paid vs fraud —
+            and block the IPs draining your budget.
           </p>
-          {mode === 'signup' && (
+          <div className="auth-stats">
+            <div><strong>0–100</strong><span>fraud score</span></div>
+            <div><strong>&lt;2KB</strong><span>tracking snippet</span></div>
+            <div><strong>1-click</strong><span>IP blocking</span></div>
+          </div>
+          <div className="auth-connects">Works with</div>
+          <div className="auth-connects-row">
+            <span>Google Ads</span>
+            <span>Meta</span>
+            <span>Microsoft Ads</span>
+            <span>TikTok</span>
+          </div>
+        </section>
+        <section className="auth-panel">
+          <div className="auth-card">
+            <h2>{mode === 'login' ? 'Welcome back' : 'Create your account'}</h2>
+            <p className="sub">
+              {mode === 'login'
+                ? 'Sign in to your fraud console'
+                : 'Add companies, drop the snippet, catch the leak'}
+            </p>
+            {mode === 'signup' && (
+              <div className="field">
+                <label>Full name</label>
+                <input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Your name" />
+              </div>
+            )}
             <div className="field">
-              <label>Full name</label>
-              <input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Your name" />
+              <label>Email</label>
+              <input value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} placeholder="you@company.com" />
             </div>
-          )}
-          <div className="field">
-            <label>Email</label>
-            <input value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} placeholder="you@company.com" />
-          </div>
-          <div className="field">
-            <label>Password</label>
-            <input type="password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} placeholder="••••••••" />
-          </div>
-          {err && <div className="error">{err}</div>}
-          <button className="primary" style={{ width: '100%' }} onClick={submit}>
-            {mode === 'login' ? 'Sign in' : 'Get started'}
-          </button>
-          <div className="auth-switch">
-            {mode === 'login' ? 'No account? ' : 'Have an account? '}
-            <button type="button" onClick={() => { setMode(mode === 'login' ? 'signup' : 'login'); setErr(''); }}>
-              {mode === 'login' ? 'Sign up' : 'Sign in'}
+            <div className="field">
+              <label>Password</label>
+              <input type="password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} placeholder="••••••••" />
+            </div>
+            {err && <div className="error">{err}</div>}
+            <button className="primary" style={{ width: '100%' }} onClick={submit}>
+              {mode === 'login' ? 'Sign in' : 'Get started'}
             </button>
+            <div className="auth-switch">
+              {mode === 'login' ? 'No account? ' : 'Have an account? '}
+              <button type="button" onClick={() => { setMode(mode === 'login' ? 'signup' : 'login'); setErr(''); }}>
+                {mode === 'login' ? 'Sign up' : 'Sign in'}
+              </button>
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
+      </div>
     </div>
   );
 }
