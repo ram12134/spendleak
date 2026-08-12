@@ -3,16 +3,16 @@ import { api, getToken, setToken } from './api';
 import { Overview } from './components/Overview';
 import { IpsTable } from './components/IpsTable';
 import { Install } from './components/Install';
+import { SpendLeakLogo } from './components/SpendLeakLogo';
 
 type Workspace = { id: string; name: string; role: string; trackingKey: string; estCpcInr: number };
 
 function Brand({ size = 'default' }: { size?: 'default' | 'hero' }) {
+  const mark = size === 'hero' ? 44 : 32;
   return (
     <div className={`brand-row ${size === 'hero' ? 'brand-hero' : ''}`}>
       <div className="brand-mark" aria-hidden>
-        <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden>
-          <path d="M9 1.5L16.5 9L9 16.5L1.5 9L9 1.5Z" fill="currentColor" />
-        </svg>
+        <SpendLeakLogo size={mark} />
       </div>
       <div className="brand-text">
         <strong>SpendLeak</strong>
