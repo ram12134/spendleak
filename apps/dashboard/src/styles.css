@@ -1,0 +1,84 @@
+:root {
+  --ink: #171a1f;
+  --muted: #6b7280;
+  --bg: #f1f2ef;
+  --card: #ffffff;
+  --line: #e2e4de;
+  --paid: #3457d5;
+  --organic: #2e7d5b;
+  --leak: #b7332c;
+  --warn: #c77e1f;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: Inter, system-ui, sans-serif;
+  font-size: 14px;
+}
+h1, h2, h3 { font-family: 'Space Grotesk', sans-serif; margin: 0; }
+.mono { font-family: 'IBM Plex Mono', monospace; }
+
+.topbar {
+  display: flex; align-items: center; gap: 16px;
+  padding: 12px 24px; background: var(--card); border-bottom: 1px solid var(--line);
+  position: sticky; top: 0; z-index: 5;
+}
+.brand { font-family: 'Space Grotesk'; font-weight: 700; font-size: 18px; letter-spacing: -0.02em; }
+.brand em { color: var(--leak); font-style: normal; }
+.spacer { flex: 1; }
+
+.ws-switch { display: flex; align-items: center; gap: 8px; }
+.ws-switch select {
+  font: inherit; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff;
+}
+button {
+  font: inherit; font-weight: 500; padding: 7px 14px; border-radius: 8px;
+  border: 1px solid var(--line); background: #fff; cursor: pointer;
+}
+button.primary { background: var(--ink); color: #fff; border-color: var(--ink); }
+button.danger { color: var(--leak); border-color: #e5c2bf; }
+button:focus-visible { outline: 2px solid var(--paid); outline-offset: 2px; }
+
+.tabs { display: flex; gap: 4px; padding: 0 24px; background: var(--card); border-bottom: 1px solid var(--line); }
+.tabs button { border: none; border-radius: 0; padding: 10px 14px; background: none; color: var(--muted); border-bottom: 2px solid transparent; }
+.tabs button.active { color: var(--ink); border-bottom-color: var(--ink); font-weight: 600; }
+
+.page { max-width: 1080px; margin: 0 auto; padding: 24px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+.card .label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+.card .big { font-family: 'IBM Plex Mono'; font-size: 28px; font-weight: 600; margin-top: 6px; font-variant-numeric: tabular-nums; }
+.leak-amount { color: var(--leak); }
+
+/* Signature: the leak strip */
+.leak-strip { margin-top: 20px; }
+.leak-strip .bar { display: flex; height: 26px; border-radius: 6px; overflow: hidden; border: 1px solid var(--line); }
+.leak-strip .seg { transition: width 400ms ease; }
+.seg.verified { background: var(--organic); }
+.seg.suspicious { background: var(--warn); }
+.seg.fraud { background: var(--leak); }
+.legend { display: flex; gap: 16px; margin-top: 8px; font-size: 12px; color: var(--muted); flex-wrap: wrap; }
+.dot { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 5px; }
+
+table { width: 100%; border-collapse: collapse; }
+th { text-align: left; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+td { padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.badge { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; }
+.badge.FRAUD { background: #f7e3e1; color: var(--leak); }
+.badge.SUSPICIOUS { background: #f6ecdc; color: var(--warn); }
+.badge.CLEAN { background: #e3efe9; color: var(--organic); }
+.badge.PAID { background: #e4e9fa; color: var(--paid); }
+.badge.ORGANIC { background: #e3efe9; color: var(--organic); }
+
+.auth-wrap { min-height: 100vh; display: grid; place-items: center; }
+.auth-card { width: 360px; }
+.auth-card input { width: 100%; margin: 6px 0 12px; padding: 9px 12px; border: 1px solid var(--line); border-radius: 8px; font: inherit; }
+.error { color: var(--leak); font-size: 13px; }
+
+pre.snippet {
+  background: #14171c; color: #d8dee4; padding: 14px; border-radius: 10px;
+  font-family: 'IBM Plex Mono'; font-size: 12.5px; overflow-x: auto; white-space: pre-wrap; word-break: break-all;
+}
+@media (prefers-reduced-motion: reduce) { .leak-strip .seg { transition: none; } }

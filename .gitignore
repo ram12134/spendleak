@@ -1,0 +1,29 @@
+﻿# Dependencies
+node_modules/
+**/node_modules/
+
+# Build outputs
+dist/
+**/dist/
+apps/dashboard/dist/
+apps/api/dist/
+
+# Env & secrets
+.env
+.env.*
+!.env.example
+**/keys/
+*.pem
+*.key
+credentials.json
+
+# Logs & OS
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Local tooling
+db-viewer.js

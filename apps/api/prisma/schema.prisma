@@ -1,0 +1,121 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String       @id @default(cuid())
+  email        String       @unique
+  name         String
+  passwordHash String
+  createdAt    DateTime     @default(now())
+  memberships  Membership[]
+  auditLogs    AuditLog[]
+}
+
+enum Role {
+  OWNER
+  ADMIN
+  ANALYST
+  VIEWER
+}
+
+model Workspace {
+  id          String       @id @default(cuid())
+  name        String       // company name
+  domain      String?      // company website
+  trackingKey String       @unique // public key embedded in snippet
+  estCpcInr   Float        @default(15) // used for leak estimation
+  createdAt   DateTime     @default(now())
+  memberships Membership[]
+  invites     Invite[]
+  events      ClickEvent[]
+  blockedIps  BlockedIp[]
+  auditLogs   AuditLog[]
+}
+
+model Membership {
+  id          String    @id @default(cuid())
+  userId      String
+  workspaceId String
+  role        Role      @default(VIEWER)
+  createdAt   DateTime  @default(now())
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, workspaceId])
+}
+
+model Invite {
+  id          String    @id @default(cuid())
+  email       String
+  role        Role      @default(VIEWER)
+  token       String    @unique
+  workspaceId String
+  invitedBy   String
+  acceptedAt  DateTime?
+  expiresAt   DateTime
+  createdAt   DateTime  @default(now())
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+}
+
+enum TrafficClass {
+  ORGANIC
+  PAID
+}
+
+enum Verdict {
+  CLEAN
+  SUSPICIOUS
+  FRAUD
+}
+
+model ClickEvent {
+  id           String       @id @default(cuid())
+  workspaceId  String
+  ip           String
+  userAgent    String
+  url          String
+  referrer     String?
+  clickIds     Json? // gclid, fbclid, msclkid, utm_* captured
+  trafficClass TrafficClass
+  fingerprint  String? // client-side hash
+  signals      Json // raw fraud signals from snippet + server
+  score        Int // 0..100
+  verdict      Verdict
+  interacted   Boolean      @default(false) // human interaction beacon seen
+  createdAt    DateTime     @default(now())
+  workspace    Workspace    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, createdAt])
+  @@index([workspaceId, ip])
+}
+
+model BlockedIp {
+  id          String    @id @default(cuid())
+  workspaceId String
+  ip          String
+  reason      String?
+  blockedBy   String
+  createdAt   DateTime  @default(now())
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, ip])
+}
+
+model AuditLog {
+  id          String     @id @default(cuid())
+  workspaceId String?
+  actorId     String?
+  action      String
+  meta        Json?
+  createdAt   DateTime   @default(now())
+  actor       User?      @relation(fields: [actorId], references: [id])
+  workspace   Workspace? @relation(fields: [workspaceId], references: [id])
+
+  @@index([workspaceId, createdAt])
+}
