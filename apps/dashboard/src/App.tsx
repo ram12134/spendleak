@@ -28,7 +28,6 @@ function Login({ onDone }: { onDone: () => void }) {
   const [err, setErr] = useState('');
   const [info, setInfo] = useState('');
   const [busy, setBusy] = useState(false);
-  const [devOtp, setDevOtp] = useState('');
 
   const submitLogin = async () => {
     setBusy(true);
@@ -48,17 +47,11 @@ function Login({ onDone }: { onDone: () => void }) {
     setBusy(true);
     setErr('');
     setInfo('');
-    setDevOtp('');
     try {
       const r = await api.sendSignupOtp({ name: f.name, email: f.email, password: f.password });
       setMode('otp');
-      setInfo(r.delivered
-        ? `We sent a 6-digit code to ${r.email}`
-        : `Couldn’t deliver email yet — use the code shown below (also check spam).`);
-      if (r.devOtp) {
-        setDevOtp(r.devOtp);
-        setF((prev) => ({ ...prev, code: r.devOtp }));
-      }
+      setInfo(`We sent a 6-digit code to ${r.email}. Check inbox and spam.`);
+      setF((prev) => ({ ...prev, code: '' }));
     } catch (e: any) {
       setErr(e.message || 'Something went wrong');
     } finally {
@@ -150,11 +143,6 @@ function Login({ onDone }: { onDone: () => void }) {
               </div>
             )}
             {info && <p className="sub" style={{ marginTop: 0 }}>{info}</p>}
-            {devOtp && (
-              <p className="sub" style={{ marginTop: 0 }}>
-                Preview code: <span className="mono">{devOtp}</span>
-              </p>
-            )}
             {err && <div className="error">{err}</div>}
             <button
               className="primary"
@@ -178,7 +166,7 @@ function Login({ onDone }: { onDone: () => void }) {
               {mode === 'otp' ? (
                 <>
                   Wrong email?{' '}
-                  <button type="button" onClick={() => { setMode('signup'); setErr(''); setInfo(''); setDevOtp(''); setF({ ...f, code: '' }); }}>
+                  <button type="button" onClick={() => { setMode('signup'); setErr(''); setInfo(''); setF({ ...f, code: '' }); }}>
                     Go back
                   </button>
                   {' · '}
@@ -193,7 +181,6 @@ function Login({ onDone }: { onDone: () => void }) {
                       setMode(mode === 'login' ? 'signup' : 'login');
                       setErr('');
                       setInfo('');
-                      setDevOtp('');
                     }}
                   >
                     {mode === 'login' ? 'Sign up' : 'Sign in'}

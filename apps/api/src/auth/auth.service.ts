@@ -60,16 +60,19 @@ export class AuthService {
     await this.redis.set(rlKey, '1', 'EX', this.resendCooldownSec);
 
     const { delivered } = await this.mail.sendSignupOtp(email, code);
-    // Show on-screen code when mail isn't configured, send failed, or preview forced.
-    const allowPreview =
-      !delivered || !this.mail.configured || process.env.OTP_DEV_PREVIEW === 'true';
+    if (!delivered) {
+      // Keep pending OTP in Redis so a successful resend can still verify,
+      // but never expose the code to the client.
+      throw new BadRequestException(
+        'Could not send verification email. Check the address and try again in a minute.',
+      );
+    }
 
     return {
       ok: true,
       email,
       expiresInSec: this.otpTtlSec,
-      delivered,
-      ...(allowPreview ? { devOtp: code } : {}),
+      delivered: true,
     };
   }
 
