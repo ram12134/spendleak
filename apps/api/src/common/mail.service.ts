@@ -1,47 +1,48 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import * as nodemailer from 'nodemailer';
 
+type SendResult = { delivered: boolean; provider?: string };
+
 @Injectable()
 export class MailService implements OnModuleInit {
   private readonly logger = new Logger(MailService.name);
   private transporter: nodemailer.Transporter | null = null;
   private resendKey: string | null = null;
+  private brevoKey: string | null = null;
 
   get configured() {
-    return !!(this.transporter || this.resendKey);
+    return !!(this.transporter || this.resendKey || this.brevoKey);
   }
 
   onModuleInit() {
+    this.brevoKey = process.env.BREVO_API_KEY?.trim() || null;
     this.resendKey = process.env.RESEND_API_KEY?.trim() || null;
-    if (this.resendKey) {
-      this.logger.log('Email delivery: Resend');
-      return;
-    }
 
     const host = process.env.SMTP_HOST || 'smtp.gmail.com';
     const user = process.env.SMTP_USER?.trim();
     const pass = process.env.SMTP_PASS?.trim();
-    if (!user || !pass) {
-      this.logger.warn(
-        'No RESEND_API_KEY or SMTP_USER/SMTP_PASS — OTP codes are logged and returned as preview.',
-      );
-      return;
+    if (user && pass) {
+      this.transporter = nodemailer.createTransport({
+        host,
+        port: Number(process.env.SMTP_PORT || 587),
+        secure: process.env.SMTP_SECURE === 'true',
+        auth: { user, pass },
+      });
     }
-    this.transporter = nodemailer.createTransport({
-      host,
-      port: Number(process.env.SMTP_PORT || 587),
-      secure: process.env.SMTP_SECURE === 'true',
-      auth: { user, pass },
-    });
-    this.logger.log(`Email delivery: SMTP ${host}`);
+
+    const providers = [
+      this.brevoKey ? 'Brevo' : null,
+      this.resendKey ? 'Resend' : null,
+      this.transporter ? `SMTP:${host}` : null,
+    ].filter(Boolean);
+    if (!providers.length) {
+      this.logger.warn('No email provider configured (BREVO_API_KEY / RESEND_API_KEY / SMTP_*)');
+    } else {
+      this.logger.log(`Email delivery providers: ${providers.join(' → ')}`);
+    }
   }
 
-  async sendSignupOtp(to: string, code: string) {
-    const from =
-      process.env.SMTP_FROM ||
-      process.env.RESEND_FROM ||
-      process.env.SMTP_USER ||
-      'SpendLeak <onboarding@resend.dev>';
+  async sendSignupOtp(to: string, code: string): Promise<SendResult> {
     const subject = 'Your SpendLeak verification code';
     const text = `Your SpendLeak verification code is ${code}.\n\nIt expires in 10 minutes. If you did not sign up, ignore this email.`;
     const html = `
@@ -52,7 +53,35 @@ export class MailService implements OnModuleInit {
         <p style="margin:0;color:#64748b;font-size:13px">Expires in 10 minutes. If you did not sign up, you can ignore this email.</p>
       </div>`;
 
+    // Prefer Brevo (can send to any inbox on free tier after phone verify).
+    if (this.brevoKey) {
+      const fromEmail = process.env.BREVO_FROM_EMAIL || process.env.SMTP_USER || 'kuchiyaram03@gmail.com';
+      const fromName = process.env.BREVO_FROM_NAME || 'SpendLeak';
+      const res = await fetch('https://api.brevo.com/v3/smtp/email', {
+        method: 'POST',
+        headers: {
+          'api-key': this.brevoKey,
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: JSON.stringify({
+          sender: { name: fromName, email: fromEmail },
+          to: [{ email: to }],
+          subject,
+          htmlContent: html,
+          textContent: text,
+        }),
+      });
+      if (res.ok) return { delivered: true, provider: 'brevo' };
+      const body = await res.text();
+      this.logger.error(`Brevo failed: ${res.status} ${body}`);
+    }
+
     if (this.resendKey) {
+      const from =
+        process.env.RESEND_FROM ||
+        process.env.SMTP_FROM ||
+        'SpendLeak <onboarding@resend.dev>';
       const res = await fetch('https://api.resend.com/emails', {
         method: 'POST',
         headers: {
@@ -61,27 +90,25 @@ export class MailService implements OnModuleInit {
         },
         body: JSON.stringify({ from, to: [to], subject, html, text }),
       });
-      if (!res.ok) {
-        const body = await res.text();
-        this.logger.error(`Resend failed: ${res.status} ${body}`);
-        this.logger.warn(`OTP for ${to}: ${code}`);
-        return { delivered: false };
+      if (res.ok) return { delivered: true, provider: 'resend' };
+      const body = await res.text();
+      this.logger.error(`Resend failed: ${res.status} ${body}`);
+    }
+
+    if (this.transporter) {
+      try {
+        const from =
+          process.env.SMTP_FROM ||
+          process.env.SMTP_USER ||
+          'SpendLeak <noreply@spendleak.app>';
+        await this.transporter.sendMail({ from, to, subject, text, html });
+        return { delivered: true, provider: 'smtp' };
+      } catch (e: any) {
+        this.logger.error(`SMTP failed: ${e?.message || e}`);
       }
-      return { delivered: true };
     }
 
-    if (!this.transporter) {
-      this.logger.warn(`OTP for ${to}: ${code}`);
-      return { delivered: false };
-    }
-
-    try {
-      await this.transporter.sendMail({ from, to, subject, text, html });
-      return { delivered: true };
-    } catch (e: any) {
-      this.logger.error(`SMTP failed: ${e?.message || e}`);
-      this.logger.warn(`OTP for ${to}: ${code}`);
-      return { delivered: false };
-    }
+    this.logger.warn(`OTP for ${to}: ${code}`);
+    return { delivered: false };
   }
 }
