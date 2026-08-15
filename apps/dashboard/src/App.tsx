@@ -195,7 +195,13 @@ function Login({ onDone }: { onDone: () => void }) {
   );
 }
 
-function NewWorkspace({ onCreated, onCancel }: { onCreated: () => void; onCancel?: () => void }) {
+function NewWorkspace({
+  onCreated,
+  onCancel,
+}: {
+  onCreated: (ws: Workspace) => void;
+  onCancel?: () => void;
+}) {
   const [f, setF] = useState({ name: '', domain: '', estCpcInr: 15 });
   const [busy, setBusy] = useState(false);
   return (
@@ -223,8 +229,8 @@ function NewWorkspace({ onCreated, onCancel }: { onCreated: () => void; onCancel
           onClick={async () => {
             setBusy(true);
             try {
-              await api.createWorkspace(f);
-              onCreated();
+              const ws = await api.createWorkspace(f);
+              onCreated(ws);
             } finally {
               setBusy(false);
             }
@@ -238,18 +244,44 @@ function NewWorkspace({ onCreated, onCancel }: { onCreated: () => void; onCancel
   );
 }
 
+const WS_KEY = 'sl_workspace_id';
+function readSavedWs() {
+  try { return localStorage.getItem(WS_KEY) || ''; } catch { return ''; }
+}
+function saveWs(id: string) {
+  try {
+    if (id) localStorage.setItem(WS_KEY, id);
+    else localStorage.removeItem(WS_KEY);
+  } catch { /* ignore */ }
+}
+
 export default function App() {
   const [authed, setAuthed] = useState(!!getToken());
   const [wss, setWss] = useState<Workspace[] | null>(null);
-  const [current, setCurrent] = useState('');
+  const [current, setCurrent] = useState(readSavedWs);
   const [tab, setTab] = useState<'overview' | 'ips' | 'install'>('overview');
   const [adding, setAdding] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [renaming, setRenaming] = useState(false);
+  const [renameValue, setRenameValue] = useState('');
 
-  const load = async () => {
+  const selectWs = (id: string) => {
+    setCurrent(id);
+    saveWs(id);
+    setAdding(false);
+    setRenaming(false);
+  };
+
+  const load = async (preferId?: string) => {
     const list = await api.workspaces();
     setWss(list);
-    if (list.length && !list.find((w: Workspace) => w.id === current)) setCurrent(list[0].id);
+    const want = preferId || current || readSavedWs();
+    if (list.length) {
+      const pick = list.find((w: Workspace) => w.id === want)?.id || list[list.length - 1].id;
+      selectWs(pick);
+    } else {
+      selectWs('');
+    }
   };
   useEffect(() => { if (authed) load(); }, [authed]);
 
@@ -258,12 +290,29 @@ export default function App() {
 
   const ws = wss.find((w) => w.id === current);
   const initial = (ws?.name || 'S').slice(0, 1).toUpperCase();
+  const canManage = ws?.role === 'OWNER' || ws?.role === 'ADMIN';
 
   const titles = {
     overview: { h: 'Dashboard', p: 'Organic vs paid vs fraud for this company.' },
     ips: { h: 'Offending IPs', p: 'Ranked by fraud volume. Block to drop them at ingest.' },
     install: { h: 'Install snippet', p: 'Drop this on every landing page your ads hit.' },
   } as const;
+
+  const doRename = async () => {
+    if (!ws || !renameValue.trim()) return;
+    await api.renameWorkspace(ws.id, { name: renameValue.trim() });
+    setRenaming(false);
+    await load(ws.id);
+  };
+
+  const doDelete = async () => {
+    if (!ws || ws.role !== 'OWNER') return;
+    const ok = window.confirm(`Delete company "${ws.name}"? This removes its events, blocks, and snippet key. Cannot be undone.`);
+    if (!ok) return;
+    await api.deleteWorkspace(ws.id);
+    setMenuOpen(false);
+    await load('');
+  };
 
   return (
     <div className="app-shell">
@@ -290,7 +339,7 @@ export default function App() {
           <select
             className="top-select"
             value={current}
-            onChange={(e) => { setCurrent(e.target.value); setAdding(false); }}
+            onChange={(e) => selectWs(e.target.value)}
             aria-label="Select company"
           >
             {wss.map((w) => (
@@ -308,7 +357,28 @@ export default function App() {
                 <strong>{ws?.name || 'Workspace'}</strong>
                 <span>{ws ? `${ws.role} · ₹${ws.estCpcInr}/click` : 'No company yet'}</span>
               </div>
+              {ws && canManage && !renaming && (
+                <button type="button" onClick={() => { setRenameValue(ws.name); setRenaming(true); }}>
+                  Rename company
+                </button>
+              )}
+              {renaming && (
+                <div className="menu-rename">
+                  <input
+                    value={renameValue}
+                    onChange={(e) => setRenameValue(e.target.value)}
+                    placeholder="Company name"
+                    autoFocus
+                    onKeyDown={(e) => { if (e.key === 'Enter') doRename(); }}
+                  />
+                  <button type="button" onClick={doRename}>Save</button>
+                  <button type="button" onClick={() => setRenaming(false)}>Cancel</button>
+                </div>
+              )}
               <button type="button" onClick={() => { setAdding(true); setMenuOpen(false); }}>Add company</button>
+              {ws?.role === 'OWNER' && (
+                <button type="button" className="danger" onClick={doDelete}>Delete company</button>
+              )}
               <button
                 type="button"
                 className="danger"
@@ -322,7 +392,13 @@ export default function App() {
 
         <main className="page">
           {adding || !ws ? (
-            <NewWorkspace onCreated={() => { setAdding(false); load(); }} onCancel={wss.length ? () => setAdding(false) : undefined} />
+            <NewWorkspace
+              onCreated={(created) => {
+                setAdding(false);
+                load(created.id);
+              }}
+              onCancel={wss.length ? () => setAdding(false) : undefined}
+            />
           ) : (
             <>
               <div className="page-head">

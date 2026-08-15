@@ -41,6 +41,9 @@ export const api = {
   login: (b: object) => req('/auth/login', { method: 'POST', body: JSON.stringify(b) }),
   workspaces: () => req('/workspaces'),
   createWorkspace: (b: object) => req('/workspaces', { method: 'POST', body: JSON.stringify(b) }),
+  renameWorkspace: (ws: string, b: { name?: string; domain?: string; estCpcInr?: number }) =>
+    req(`/workspaces/${ws}`, { method: 'PATCH', body: JSON.stringify(b) }, ws),
+  deleteWorkspace: (ws: string) => req(`/workspaces/${ws}`, { method: 'DELETE' }, ws),
   overview: (ws: string, days = 7) => req(`/workspaces/${ws}/analytics/overview?days=${days}`),
   timeseries: (ws: string, days = 14) => req(`/workspaces/${ws}/analytics/timeseries?days=${days}`),
   offendingIps: (ws: string) => req(`/workspaces/${ws}/analytics/offending-ips`),

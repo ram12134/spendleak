@@ -1,11 +1,17 @@
 import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service';
 import { RedisService } from '../common/redis.service';
+import { BlocklistService } from '../common/blocklist.service';
+import { normalizeIp } from '../common/ip';
 import { nanoid } from 'nanoid';
 
 @Injectable()
 export class WorkspacesService {
-  constructor(private prisma: PrismaService, private redis: RedisService) {}
+  constructor(
+    private prisma: PrismaService,
+    private redis: RedisService,
+    private blocklist: BlocklistService,
+  ) {}
 
   /** Every workspace = one company. A user can own/join many. */
   async create(userId: string, name: string, domain?: string, estCpcInr?: number) {
@@ -37,6 +43,41 @@ export class WorkspacesService {
       trackingKey: m.workspace.trackingKey,
       estCpcInr: m.workspace.estCpcInr,
     }));
+  }
+
+  async rename(workspaceId: string, actorId: string, patch: { name?: string; domain?: string; estCpcInr?: number }) {
+    const membership = await this.prisma.membership.findUnique({
+      where: { userId_workspaceId: { userId: actorId, workspaceId } },
+    });
+    if (!membership || (membership.role !== 'OWNER' && membership.role !== 'ADMIN')) {
+      throw new ForbiddenException('Only owners/admins can rename');
+    }
+    const data: { name?: string; domain?: string | null; estCpcInr?: number } = {};
+    if (patch.name?.trim()) data.name = patch.name.trim();
+    if (patch.domain !== undefined) data.domain = patch.domain.trim() || null;
+    if (typeof patch.estCpcInr === 'number' && Number.isFinite(patch.estCpcInr)) data.estCpcInr = patch.estCpcInr;
+    if (!Object.keys(data).length) throw new Error('nothing_to_update');
+    const ws = await this.prisma.workspace.update({ where: { id: workspaceId }, data });
+    await this.audit(workspaceId, actorId, 'workspace.renamed', data);
+    return ws;
+  }
+
+  /** Owner-only hard delete. Cascades memberships, events, blocks, invites. */
+  async removeWorkspace(workspaceId: string, actorId: string) {
+    const membership = await this.prisma.membership.findUnique({
+      where: { userId_workspaceId: { userId: actorId, workspaceId } },
+    });
+    if (!membership || membership.role !== 'OWNER') {
+      throw new ForbiddenException('Only the owner can delete a company');
+    }
+    await this.prisma.auditLog.deleteMany({ where: { workspaceId } });
+    await this.prisma.workspace.delete({ where: { id: workspaceId } });
+    try {
+      await this.redis.del(`blocked:${workspaceId}`);
+    } catch {
+      /* ignore */
+    }
+    return { ok: true };
   }
 
   async invite(workspaceId: string, actorId: string, email: string, role: 'ADMIN' | 'ANALYST' | 'VIEWER') {
@@ -117,22 +158,31 @@ export class WorkspacesService {
   }
 
   // ---- IP blocklist ----------------------------------------------------
-  async blockIp(workspaceId: string, actorId: string, ip: string, reason?: string) {
+  async blockIp(workspaceId: string, actorId: string, ipRaw: string, reason?: string) {
+    const ip = normalizeIp(ipRaw);
+    if (!ip) throw new Error('invalid_ip');
+    // Drop legacy IPv6-mapped duplicates so one canonical row remains
+    await this.prisma.blockedIp.deleteMany({
+      where: { workspaceId, ip: `::ffff:${ip}` },
+    });
     await this.prisma.blockedIp.upsert({
       where: { workspaceId_ip: { workspaceId, ip } },
       create: { workspaceId, ip, reason, blockedBy: actorId },
       update: { reason },
     });
-    await this.redis.sadd(`blocked:${workspaceId}`, ip);
+    await this.blocklist.block(workspaceId, ip);
     await this.audit(workspaceId, actorId, 'ip.blocked', { ip, reason });
-    return { ok: true };
+    return { ok: true, ip };
   }
 
-  async unblockIp(workspaceId: string, actorId: string, ip: string) {
-    await this.prisma.blockedIp.deleteMany({ where: { workspaceId, ip } });
-    await this.redis.srem(`blocked:${workspaceId}`, ip);
+  async unblockIp(workspaceId: string, actorId: string, ipRaw: string) {
+    const ip = normalizeIp(ipRaw);
+    await this.prisma.blockedIp.deleteMany({
+      where: { workspaceId, OR: [{ ip }, { ip: `::ffff:${ip}` }] },
+    });
+    await this.blocklist.unblock(workspaceId, ip);
     await this.audit(workspaceId, actorId, 'ip.unblocked', { ip });
-    return { ok: true };
+    return { ok: true, ip };
   }
 
   async blockedIps(workspaceId: string) {

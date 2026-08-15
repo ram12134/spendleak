@@ -2,12 +2,15 @@ import { Body, Controller, Get, HttpCode, Param, Post, Req, Res } from '@nestjs/
 import { Request, Response } from 'express';
 import { PrismaService } from '../common/prisma.service';
 import { RedisService } from '../common/redis.service';
+import { BlocklistService } from '../common/blocklist.service';
+import { normalizeIp } from '../common/ip';
 import { FraudService, CollectPayload } from '../fraud/fraud.service';
 import { SNIPPET_TEMPLATE } from './snippet.template';
 
 function clientIp(req: Request): string {
   const xf = (req.headers['x-forwarded-for'] as string) || '';
-  return (xf.split(',')[0] || req.socket.remoteAddress || '').trim();
+  const real = (req.headers['x-real-ip'] as string) || '';
+  return normalizeIp(xf || real || req.socket.remoteAddress || '');
 }
 
 @Controller()
@@ -16,12 +19,12 @@ export class TrackingController {
     private prisma: PrismaService,
     private redis: RedisService,
     private fraud: FraudService,
+    private blocklist: BlocklistService,
   ) {}
 
   /** Customer pastes: <script async src="https://api.spendleak.in/s/sl_xxx.js"></script> */
   @Get('s/:key.js')
   async snippet(@Param('key') key: string, @Res() res: Response) {
-    // cached workspace lookup so this stays cheap under load
     const cacheKey = `wsbykey:${key}`;
     let workspaceId = await this.redis.get(cacheKey);
     if (!workspaceId) {
@@ -49,9 +52,10 @@ export class TrackingController {
     }
 
     const ip = clientIp(req);
-    // Blocked IPs are dropped at the edge — no event stored, snippet gets 204.
-    if (await this.redis.sismember(`blocked:${workspaceId}`, ip)) {
-      return res.status(204).send();
+
+    // Drop blocked IPs — Postgres is source of truth (Redis is cache).
+    if (await this.blocklist.isBlocked(workspaceId, ip)) {
+      return res.status(204).json({ blocked: true });
     }
 
     const ua = (req.headers['user-agent'] as string) || '';

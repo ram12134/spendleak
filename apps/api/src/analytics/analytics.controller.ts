@@ -1,6 +1,7 @@
 import { Controller, Get, Param, Query, UseGuards } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service';
 import { JwtAuthGuard, WorkspaceGuard, RequirePermissions } from '../auth/guards';
+import { normalizeIp } from '../common/ip';
 
 @Controller('workspaces/:workspaceId/analytics')
 @UseGuards(JwtAuthGuard, WorkspaceGuard)
@@ -85,14 +86,14 @@ export class AnalyticsController {
       ORDER BY fraud DESC, avgscore DESC
       LIMIT 50`;
     const blocked = await this.prisma.blockedIp.findMany({ where: { workspaceId } });
-    const blockedSet = new Set(blocked.map((b) => b.ip));
+    const blockedSet = new Set(blocked.map((b) => normalizeIp(b.ip)));
     return rows.map((r) => ({
-      ip: r.ip,
+      ip: normalizeIp(r.ip) || r.ip,
       events: Number(r.events),
       fraudEvents: Number(r.fraud),
       avgScore: Math.round(r.avgscore),
       lastSeen: r.lastseen,
-      blocked: blockedSet.has(r.ip),
+      blocked: blockedSet.has(normalizeIp(r.ip)),
     }));
   }
 

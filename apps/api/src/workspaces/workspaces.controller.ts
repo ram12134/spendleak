@@ -22,6 +22,24 @@ export class WorkspacesController {
     return this.ws.acceptInvite(req.user.id, req.user.email, b.token);
   }
 
+  @Patch(':workspaceId')
+  @UseGuards(WorkspaceGuard)
+  @RequirePermissions('workspace.manage')
+  rename(
+    @Req() req: any,
+    @Param('workspaceId') id: string,
+    @Body() b: { name?: string; domain?: string; estCpcInr?: number },
+  ) {
+    return this.ws.rename(id, req.user.id, b);
+  }
+
+  @Delete(':workspaceId')
+  @UseGuards(WorkspaceGuard)
+  @RequirePermissions('workspace.manage')
+  removeWorkspace(@Req() req: any, @Param('workspaceId') id: string) {
+    return this.ws.removeWorkspace(id, req.user.id);
+  }
+
   @Get(':workspaceId/members')
   @UseGuards(WorkspaceGuard)
   @RequirePermissions('workspace.read')

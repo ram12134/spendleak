@@ -366,6 +366,24 @@ a:hover { text-decoration: underline; }
 }
 .menu button:hover { background: rgba(255,255,255,0.04); }
 .menu button.danger { color: var(--danger); }
+.menu-rename {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 12px 10px;
+}
+.menu-rename input {
+  width: 100%;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: rgba(0,0,0,0.25);
+  color: var(--ink);
+  padding: 8px 10px;
+  font: inherit;
+}
+.menu-rename button {
+  padding: 6px 10px;
+}
 
 .page {
   padding: 24px 28px 40px;
