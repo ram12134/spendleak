@@ -299,7 +299,10 @@ export default function App() {
   } as const;
 
   const doRename = async () => {
-    if (!ws || !renameValue.trim()) return;
+    if (!ws || !renameValue.trim() || renameValue.trim() === ws.name) {
+      setRenaming(false);
+      return;
+    }
     await api.renameWorkspace(ws.id, { name: renameValue.trim() });
     setRenaming(false);
     await load(ws.id);
@@ -336,16 +339,44 @@ export default function App() {
 
       <div className="main-col">
         <header className="topbar">
-          <select
-            className="top-select"
-            value={current}
-            onChange={(e) => selectWs(e.target.value)}
-            aria-label="Select company"
-          >
-            {wss.map((w) => (
-              <option key={w.id} value={w.id}>{w.name}</option>
-            ))}
-          </select>
+          <div className="ws-switcher">
+            {renaming && ws ? (
+              <input
+                className="ws-rename-input"
+                value={renameValue}
+                onChange={(e) => setRenameValue(e.target.value)}
+                autoFocus
+                aria-label="Company name"
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') doRename();
+                  if (e.key === 'Escape') setRenaming(false);
+                }}
+                onBlur={() => { void doRename(); }}
+              />
+            ) : (
+              <select
+                className="top-select"
+                value={current}
+                onChange={(e) => selectWs(e.target.value)}
+                aria-label="Select company"
+              >
+                {wss.map((w) => (
+                  <option key={w.id} value={w.id}>{w.name}</option>
+                ))}
+              </select>
+            )}
+            {ws && canManage && !renaming && (
+              <button
+                type="button"
+                className="ws-edit-btn"
+                title="Rename company"
+                aria-label="Rename company"
+                onClick={() => { setRenameValue(ws.name); setRenaming(true); }}
+              >
+                ✎
+              </button>
+            )}
+          </div>
           {ws && <span className="badge role">{ws.role}</span>}
           <div className="spacer" />
           <button className="avatar-btn" onClick={() => setMenuOpen((v) => !v)} aria-label="Account menu">
@@ -357,24 +388,6 @@ export default function App() {
                 <strong>{ws?.name || 'Workspace'}</strong>
                 <span>{ws ? `${ws.role} · ₹${ws.estCpcInr}/click` : 'No company yet'}</span>
               </div>
-              {ws && canManage && !renaming && (
-                <button type="button" onClick={() => { setRenameValue(ws.name); setRenaming(true); }}>
-                  Rename company
-                </button>
-              )}
-              {renaming && (
-                <div className="menu-rename">
-                  <input
-                    value={renameValue}
-                    onChange={(e) => setRenameValue(e.target.value)}
-                    placeholder="Company name"
-                    autoFocus
-                    onKeyDown={(e) => { if (e.key === 'Enter') doRename(); }}
-                  />
-                  <button type="button" onClick={doRename}>Save</button>
-                  <button type="button" onClick={() => setRenaming(false)}>Cancel</button>
-                </div>
-              )}
               <button type="button" onClick={() => { setAdding(true); setMenuOpen(false); }}>Add company</button>
               {ws?.role === 'OWNER' && (
                 <button type="button" className="danger" onClick={doDelete}>Delete company</button>
