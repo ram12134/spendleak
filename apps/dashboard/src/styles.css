@@ -397,19 +397,38 @@ a:hover { text-decoration: underline; }
   font-weight: 600;
   font-size: 13px;
 }
-.menu-inline-input.cpc {
-  width: 56px;
-  flex: 0 0 56px;
-  font-weight: 500;
-  text-align: center;
-}
-.menu-cpc-edit {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  flex: 1;
-}
 .menu-head span { color: var(--muted); font-size: 12px; }
+.settings-card {
+  max-width: 520px;
+  padding: 22px;
+}
+.settings-card h2 {
+  margin: 0 0 16px;
+  font-size: 16px;
+}
+.settings-card .mono {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 12px;
+}
+.settings-msg {
+  color: var(--muted);
+  font-size: 13px;
+}
+.danger-zone {
+  margin-top: 28px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+.danger-zone h3 {
+  margin: 0 0 6px;
+  font-size: 14px;
+  color: var(--danger);
+}
+.danger-zone p {
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
 .menu button {
   width: 100%;
   text-align: left;

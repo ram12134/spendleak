@@ -5,7 +5,7 @@ import { IpsTable } from './components/IpsTable';
 import { Install } from './components/Install';
 import { SpendLeakLogo } from './components/SpendLeakLogo';
 
-type Workspace = { id: string; name: string; role: string; trackingKey: string; estCpcInr: number };
+type Workspace = { id: string; name: string; domain?: string | null; role: string; trackingKey: string; estCpcInr: number };
 
 function Brand({ size = 'default' }: { size?: 'default' | 'hero' }) {
   const mark = size === 'hero' ? 48 : 32;
@@ -259,13 +259,14 @@ export default function App() {
   const [authed, setAuthed] = useState(!!getToken());
   const [wss, setWss] = useState<Workspace[] | null>(null);
   const [current, setCurrent] = useState(readSavedWs);
-  const [tab, setTab] = useState<'overview' | 'ips' | 'install'>('overview');
+  const [tab, setTab] = useState<'overview' | 'ips' | 'install' | 'settings'>('overview');
   const [adding, setAdding] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [renaming, setRenaming] = useState(false);
   const [renameValue, setRenameValue] = useState('');
-  const [editingCpc, setEditingCpc] = useState(false);
-  const [cpcValue, setCpcValue] = useState('');
+  const [settingsForm, setSettingsForm] = useState({ name: '', domain: '', estCpcInr: 15 });
+  const [settingsBusy, setSettingsBusy] = useState(false);
+  const [settingsMsg, setSettingsMsg] = useState('');
 
   const selectWs = (id: string) => {
     setCurrent(id);
@@ -298,7 +299,22 @@ export default function App() {
     overview: { h: 'Dashboard', p: 'Organic vs paid vs fraud for this company.' },
     ips: { h: 'Offending IPs', p: 'Ranked by fraud volume. Block to drop them at ingest.' },
     install: { h: 'Install snippet', p: 'Drop this on every landing page your ads hit.' },
+    settings: { h: 'Settings', p: 'Company details, click price, and danger zone.' },
   } as const;
+
+  const openSettings = () => {
+    if (!ws) return;
+    setSettingsForm({
+      name: ws.name,
+      domain: ws.domain || '',
+      estCpcInr: ws.estCpcInr,
+    });
+    setSettingsMsg('');
+    setTab('settings');
+    setAdding(false);
+    setMenuOpen(false);
+    setRenaming(false);
+  };
 
   const doRename = async () => {
     if (!ws || !renameValue.trim() || renameValue.trim() === ws.name) {
@@ -310,20 +326,23 @@ export default function App() {
     await load(ws.id);
   };
 
-  const doSaveCpc = async () => {
-    if (!ws) return;
-    const n = Number(cpcValue);
-    if (!Number.isFinite(n) || n <= 0) {
-      setEditingCpc(false);
-      return;
+  const saveSettings = async () => {
+    if (!ws || !canManage) return;
+    setSettingsBusy(true);
+    setSettingsMsg('');
+    try {
+      await api.renameWorkspace(ws.id, {
+        name: settingsForm.name.trim(),
+        domain: settingsForm.domain.trim(),
+        estCpcInr: Number(settingsForm.estCpcInr),
+      });
+      setSettingsMsg('Saved');
+      await load(ws.id);
+    } catch (e: any) {
+      setSettingsMsg(e.message || 'Could not save');
+    } finally {
+      setSettingsBusy(false);
     }
-    if (n === ws.estCpcInr) {
-      setEditingCpc(false);
-      return;
-    }
-    await api.renameWorkspace(ws.id, { estCpcInr: n });
-    setEditingCpc(false);
-    await load(ws.id);
   };
 
   const doDelete = async () => {
@@ -332,6 +351,7 @@ export default function App() {
     if (!ok) return;
     await api.deleteWorkspace(ws.id);
     setMenuOpen(false);
+    setTab('overview');
     await load('');
   };
 
@@ -373,7 +393,7 @@ export default function App() {
             {initial}
           </button>
           {menuOpen && (
-            <div className="menu" onMouseLeave={() => { if (!renaming && !editingCpc) setMenuOpen(false); }}>
+            <div className="menu" onMouseLeave={() => { if (!renaming) setMenuOpen(false); }}>
               <div className="menu-head">
                 <div className="menu-head-row">
                   {renaming && ws ? (
@@ -397,59 +417,12 @@ export default function App() {
                     <button
                       type="button"
                       className="menu-edit-icon"
-                      title="Edit company name"
-                      aria-label="Edit company name"
+                      title="Rename"
+                      aria-label="Rename company"
                       onClick={(e) => {
                         e.stopPropagation();
                         setRenameValue(ws.name);
                         setRenaming(true);
-                        setEditingCpc(false);
-                      }}
-                    >
-                      ✎
-                    </button>
-                  )}
-                </div>
-                <div className="menu-head-row muted-row">
-                  {ws ? (
-                    editingCpc ? (
-                      <span className="menu-cpc-edit">
-                        {ws.role} · ₹
-                        <input
-                          className="menu-inline-input cpc"
-                          type="number"
-                          min={1}
-                          step={1}
-                          value={cpcValue}
-                          autoFocus
-                          aria-label="Cost per click"
-                          onClick={(e) => e.stopPropagation()}
-                          onChange={(e) => setCpcValue(e.target.value)}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') doSaveCpc();
-                            if (e.key === 'Escape') setEditingCpc(false);
-                          }}
-                          onBlur={() => { void doSaveCpc(); }}
-                        />
-                        /click
-                      </span>
-                    ) : (
-                      <span>{ws.role} · ₹{ws.estCpcInr}/click</span>
-                    )
-                  ) : (
-                    <span>No company yet</span>
-                  )}
-                  {ws && canManage && !editingCpc && (
-                    <button
-                      type="button"
-                      className="menu-edit-icon"
-                      title="Edit cost per click"
-                      aria-label="Edit cost per click"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setCpcValue(String(ws.estCpcInr));
-                        setEditingCpc(true);
-                        setRenaming(false);
                       }}
                     >
                       ✎
@@ -457,10 +430,12 @@ export default function App() {
                   )}
                 </div>
               </div>
-              <button type="button" onClick={() => { setAdding(true); setMenuOpen(false); }}>Add company</button>
-              {ws?.role === 'OWNER' && (
-                <button type="button" className="danger" onClick={doDelete}>Delete company</button>
-              )}
+              <button type="button" onClick={() => { setAdding(true); setMenuOpen(false); setRenaming(false); }}>
+                Add company
+              </button>
+              <button type="button" onClick={openSettings} disabled={!ws}>
+                Settings
+              </button>
               <button
                 type="button"
                 className="danger"
@@ -491,8 +466,64 @@ export default function App() {
                 <Overview workspaceId={ws.id} />
               ) : tab === 'ips' ? (
                 <IpsTable workspaceId={ws.id} />
-              ) : (
+              ) : tab === 'install' ? (
                 <Install trackingKey={ws.trackingKey} />
+              ) : (
+                <div className="card settings-card">
+                  <h2>Company details</h2>
+                  <div className="field">
+                    <label>Company name</label>
+                    <input
+                      value={settingsForm.name}
+                      disabled={!canManage}
+                      onChange={(e) => setSettingsForm({ ...settingsForm, name: e.target.value })}
+                    />
+                  </div>
+                  <div className="field">
+                    <label>Website</label>
+                    <input
+                      value={settingsForm.domain}
+                      disabled={!canManage}
+                      placeholder="https://company.in"
+                      onChange={(e) => setSettingsForm({ ...settingsForm, domain: e.target.value })}
+                    />
+                  </div>
+                  <div className="field">
+                    <label>Avg cost per click (₹)</label>
+                    <input
+                      type="number"
+                      min={1}
+                      value={settingsForm.estCpcInr}
+                      disabled={!canManage}
+                      onChange={(e) => setSettingsForm({ ...settingsForm, estCpcInr: Number(e.target.value) })}
+                    />
+                  </div>
+                  <div className="field">
+                    <label>Tracking key</label>
+                    <input value={ws.trackingKey} readOnly className="mono" />
+                  </div>
+                  <div className="field">
+                    <label>Your role</label>
+                    <input value={ws.role} readOnly />
+                  </div>
+                  {canManage && (
+                    <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+                      <button className="primary" disabled={settingsBusy || !settingsForm.name.trim()} onClick={saveSettings}>
+                        {settingsBusy ? 'Saving…' : 'Save changes'}
+                      </button>
+                      {settingsMsg && <span className="settings-msg">{settingsMsg}</span>}
+                    </div>
+                  )}
+                  {ws.role === 'OWNER' && (
+                    <div className="danger-zone">
+                      <h3>Danger zone</h3>
+                      <p>Delete this company and all its events, blocked IPs, and tracking data.</p>
+                      <button type="button" className="danger-outline" onClick={doDelete}>
+                        Delete company
+                      </button>
+                    </div>
+                  )}
+                </div>
               )}
             </>
           )}
@@ -501,3 +532,4 @@ export default function App() {
     </div>
   );
 }
+
