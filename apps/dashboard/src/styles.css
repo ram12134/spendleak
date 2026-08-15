@@ -352,7 +352,63 @@ a:hover { text-decoration: underline; }
   border-bottom: 1px solid var(--line);
   margin-bottom: 6px;
 }
-.menu-head strong { display: block; }
+.menu-head-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  justify-content: space-between;
+}
+.menu-head-row.muted-row {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.menu-head strong { display: block; flex: 1; min-width: 0; }
+.menu-edit-icon {
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  border: 1px solid var(--line-strong, var(--line));
+  background: rgba(255,255,255,0.05);
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 13px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+.menu-edit-icon:hover {
+  color: #fff;
+  background: rgba(255,255,255,0.1);
+  border-color: rgba(255,255,255,0.25);
+}
+.menu-inline-input {
+  flex: 1;
+  min-width: 0;
+  border-radius: 7px;
+  border: 1px solid #5b7cf0;
+  background: rgba(0,0,0,0.25);
+  color: inherit;
+  padding: 4px 8px;
+  font: inherit;
+  font-weight: 600;
+  font-size: 13px;
+}
+.menu-inline-input.cpc {
+  width: 56px;
+  flex: 0 0 56px;
+  font-weight: 500;
+  text-align: center;
+}
+.menu-cpc-edit {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: 1;
+}
 .menu-head span { color: var(--muted); font-size: 12px; }
 .menu button {
   width: 100%;
