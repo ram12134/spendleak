@@ -324,36 +324,6 @@ a:hover { text-decoration: underline; }
   min-width: 180px;
   cursor: pointer;
 }
-.ws-switcher {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-.ws-edit-btn {
-  border: none;
-  background: transparent;
-  color: var(--muted);
-  cursor: pointer;
-  font-size: 15px;
-  line-height: 1;
-  padding: 6px 8px;
-  border-radius: 8px;
-}
-.ws-edit-btn:hover {
-  color: var(--ink, var(--text));
-  background: rgba(255,255,255,0.06);
-}
-.ws-rename-input {
-  min-width: 160px;
-  max-width: 260px;
-  border-radius: 10px;
-  border: 1px solid var(--brand, #5b7cf0);
-  background: var(--panel);
-  color: inherit;
-  padding: 9px 12px;
-  font: inherit;
-  font-weight: 600;
-}
 .topbar .spacer { flex: 1; }
 .avatar-btn {
   width: 36px;

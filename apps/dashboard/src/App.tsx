@@ -264,6 +264,8 @@ export default function App() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [renaming, setRenaming] = useState(false);
   const [renameValue, setRenameValue] = useState('');
+  const [editingCpc, setEditingCpc] = useState(false);
+  const [cpcValue, setCpcValue] = useState('');
 
   const selectWs = (id: string) => {
     setCurrent(id);
@@ -308,6 +310,22 @@ export default function App() {
     await load(ws.id);
   };
 
+  const doSaveCpc = async () => {
+    if (!ws) return;
+    const n = Number(cpcValue);
+    if (!Number.isFinite(n) || n <= 0) {
+      setEditingCpc(false);
+      return;
+    }
+    if (n === ws.estCpcInr) {
+      setEditingCpc(false);
+      return;
+    }
+    await api.renameWorkspace(ws.id, { estCpcInr: n });
+    setEditingCpc(false);
+    await load(ws.id);
+  };
+
   const doDelete = async () => {
     if (!ws || ws.role !== 'OWNER') return;
     const ok = window.confirm(`Delete company "${ws.name}"? This removes its events, blocks, and snippet key. Cannot be undone.`);
@@ -339,54 +357,105 @@ export default function App() {
 
       <div className="main-col">
         <header className="topbar">
-          <div className="ws-switcher">
-            {renaming && ws ? (
-              <input
-                className="ws-rename-input"
-                value={renameValue}
-                onChange={(e) => setRenameValue(e.target.value)}
-                autoFocus
-                aria-label="Company name"
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') doRename();
-                  if (e.key === 'Escape') setRenaming(false);
-                }}
-                onBlur={() => { void doRename(); }}
-              />
-            ) : (
-              <select
-                className="top-select"
-                value={current}
-                onChange={(e) => selectWs(e.target.value)}
-                aria-label="Select company"
-              >
-                {wss.map((w) => (
-                  <option key={w.id} value={w.id}>{w.name}</option>
-                ))}
-              </select>
-            )}
-            {ws && canManage && !renaming && (
-              <button
-                type="button"
-                className="ws-edit-btn"
-                title="Rename company"
-                aria-label="Rename company"
-                onClick={() => { setRenameValue(ws.name); setRenaming(true); }}
-              >
-                ✎
-              </button>
-            )}
-          </div>
+          <select
+            className="top-select"
+            value={current}
+            onChange={(e) => selectWs(e.target.value)}
+            aria-label="Select company"
+          >
+            {wss.map((w) => (
+              <option key={w.id} value={w.id}>{w.name}</option>
+            ))}
+          </select>
           {ws && <span className="badge role">{ws.role}</span>}
           <div className="spacer" />
           <button className="avatar-btn" onClick={() => setMenuOpen((v) => !v)} aria-label="Account menu">
             {initial}
           </button>
           {menuOpen && (
-            <div className="menu" onMouseLeave={() => setMenuOpen(false)}>
+            <div className="menu" onMouseLeave={() => { if (!renaming && !editingCpc) setMenuOpen(false); }}>
               <div className="menu-head">
-                <strong>{ws?.name || 'Workspace'}</strong>
-                <span>{ws ? `${ws.role} · ₹${ws.estCpcInr}/click` : 'No company yet'}</span>
+                <div className="menu-head-row">
+                  {renaming && ws ? (
+                    <input
+                      className="menu-inline-input"
+                      value={renameValue}
+                      onChange={(e) => setRenameValue(e.target.value)}
+                      autoFocus
+                      aria-label="Company name"
+                      onClick={(e) => e.stopPropagation()}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') doRename();
+                        if (e.key === 'Escape') setRenaming(false);
+                      }}
+                      onBlur={() => { void doRename(); }}
+                    />
+                  ) : (
+                    <strong>{ws?.name || 'Workspace'}</strong>
+                  )}
+                  {ws && canManage && !renaming && (
+                    <button
+                      type="button"
+                      className="menu-edit-icon"
+                      title="Edit company name"
+                      aria-label="Edit company name"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setRenameValue(ws.name);
+                        setRenaming(true);
+                        setEditingCpc(false);
+                      }}
+                    >
+                      ✎
+                    </button>
+                  )}
+                </div>
+                <div className="menu-head-row muted-row">
+                  {ws ? (
+                    editingCpc ? (
+                      <span className="menu-cpc-edit">
+                        {ws.role} · ₹
+                        <input
+                          className="menu-inline-input cpc"
+                          type="number"
+                          min={1}
+                          step={1}
+                          value={cpcValue}
+                          autoFocus
+                          aria-label="Cost per click"
+                          onClick={(e) => e.stopPropagation()}
+                          onChange={(e) => setCpcValue(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') doSaveCpc();
+                            if (e.key === 'Escape') setEditingCpc(false);
+                          }}
+                          onBlur={() => { void doSaveCpc(); }}
+                        />
+                        /click
+                      </span>
+                    ) : (
+                      <span>{ws.role} · ₹{ws.estCpcInr}/click</span>
+                    )
+                  ) : (
+                    <span>No company yet</span>
+                  )}
+                  {ws && canManage && !editingCpc && (
+                    <button
+                      type="button"
+                      className="menu-edit-icon"
+                      title="Edit cost per click"
+                      aria-label="Edit cost per click"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setCpcValue(String(ws.estCpcInr));
+                        setEditingCpc(true);
+                        setRenaming(false);
+                      }}
+                    >
+                      ✎
+                    </button>
+                  )}
+                </div>
               </div>
               <button type="button" onClick={() => { setAdding(true); setMenuOpen(false); }}>Add company</button>
               {ws?.role === 'OWNER' && (
