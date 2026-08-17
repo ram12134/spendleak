@@ -8,9 +8,7 @@ import { FraudService, CollectPayload } from '../fraud/fraud.service';
 import { SNIPPET_TEMPLATE } from './snippet.template';
 
 function clientIp(req: Request): string {
-  const xf = (req.headers['x-forwarded-for'] as string) || '';
-  const real = (req.headers['x-real-ip'] as string) || '';
-  return normalizeIp(xf || real || req.socket.remoteAddress || '');
+  return normalizeIp(req.ip || req.socket.remoteAddress || '');
 }
 
 @Controller()

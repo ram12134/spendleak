@@ -17,11 +17,12 @@ export class SuperAdminService {
       },
       orderBy: { createdAt: 'desc' },
     });
+    const primaryAdmin = (process.env.PRIMARY_SUPER_ADMIN_EMAIL || 'kuchiyaram03@gmail.com').toLowerCase();
     return users.map((u) => ({
       id: u.id,
       email: u.email,
       name: u.name,
-      isSuperAdmin: Boolean(u.isSuperAdmin || u.email === 'kuchiyaram03@gmail.com'),
+      isSuperAdmin: Boolean(u.isSuperAdmin || u.email?.toLowerCase() === primaryAdmin),
       createdAt: u.createdAt,
       workspaceCount: u._count.memberships,
     }));
@@ -46,8 +47,9 @@ export class SuperAdminService {
     const email = String(emailRaw || '').trim().toLowerCase();
     if (!email) throw new BadRequestException('Email required');
 
-    if (email === 'kuchiyaram03@gmail.com') {
-      throw new BadRequestException('Cannot revoke primary seed super admin (kuchiyaram03@gmail.com)');
+    const primaryAdmin = (process.env.PRIMARY_SUPER_ADMIN_EMAIL || 'kuchiyaram03@gmail.com').toLowerCase();
+    if (email === primaryAdmin) {
+      throw new BadRequestException(`Cannot revoke primary seed super admin (${primaryAdmin})`);
     }
 
     const user = await this.prisma.user.findUnique({ where: { email } });

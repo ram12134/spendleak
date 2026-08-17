@@ -54,8 +54,9 @@ export class JwtAuthGuard implements CanActivate {
       });
       if (!user) throw new UnauthorizedException('User not found');
 
-      let isSuperAdmin = Boolean(user.isSuperAdmin || user.email === 'kuchiyaram03@gmail.com');
-      if (user.email === 'kuchiyaram03@gmail.com' && !user.isSuperAdmin) {
+      const primaryAdmin = (process.env.PRIMARY_SUPER_ADMIN_EMAIL || 'kuchiyaram03@gmail.com').toLowerCase();
+      let isSuperAdmin = Boolean(user.isSuperAdmin || user.email?.toLowerCase() === primaryAdmin);
+      if (user.email?.toLowerCase() === primaryAdmin && !user.isSuperAdmin) {
         await this.prisma.user.update({
           where: { id: user.id },
           data: { isSuperAdmin: true },

@@ -108,7 +108,9 @@ export class MailService implements OnModuleInit {
       }
     }
 
-    this.logger.warn(`OTP for ${to}: ${code}`);
+    if (process.env.NODE_ENV !== 'production') {
+      this.logger.warn(`[DEV] OTP for ${to}: ${code}`);
+    }
     return { delivered: false };
   }
 
@@ -177,7 +179,9 @@ export class MailService implements OnModuleInit {
       }
     }
 
-    this.logger.warn(`Password reset OTP for ${to}: ${code}`);
+    if (process.env.NODE_ENV !== 'production') {
+      this.logger.warn(`[DEV] Password reset OTP for ${to}: ${code}`);
+    }
     return { delivered: false };
   }
 }

@@ -1,4 +1,4 @@
-import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service';
 import { RedisService } from '../common/redis.service';
 import { BlocklistService } from '../common/blocklist.service';
@@ -12,6 +12,15 @@ export class WorkspacesService {
     private redis: RedisService,
     private blocklist: BlocklistService,
   ) {}
+
+  private async isActorSuperAdmin(userId: string): Promise<boolean> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { isSuperAdmin: true, email: true },
+    });
+    const primaryAdmin = (process.env.PRIMARY_SUPER_ADMIN_EMAIL || 'kuchiyaram03@gmail.com').toLowerCase();
+    return Boolean(user?.isSuperAdmin || user?.email?.toLowerCase() === primaryAdmin);
+  }
 
   /** Every workspace = one company. A user can own/join many. */
   async create(userId: string, name: string, domain?: string, estCpcInr?: number) {
@@ -30,11 +39,7 @@ export class WorkspacesService {
 
   /** Powers the workspace switcher in the dashboard. Super Admins get ALL workspaces. */
   async listForUser(userId: string) {
-    const user = await this.prisma.user.findUnique({
-      where: { id: userId },
-      select: { isSuperAdmin: true, email: true },
-    });
-    const isSuperAdmin = Boolean(user?.isSuperAdmin || user?.email === 'kuchiyaram03@gmail.com');
+    const isSuperAdmin = await this.isActorSuperAdmin(userId);
 
     if (isSuperAdmin) {
       const allWorkspaces = await this.prisma.workspace.findMany({
@@ -66,10 +71,11 @@ export class WorkspacesService {
   }
 
   async rename(workspaceId: string, actorId: string, patch: { name?: string; domain?: string; estCpcInr?: number }) {
+    const isSuper = await this.isActorSuperAdmin(actorId);
     const membership = await this.prisma.membership.findUnique({
       where: { userId_workspaceId: { userId: actorId, workspaceId } },
     });
-    if (!membership || (membership.role !== 'OWNER' && membership.role !== 'ADMIN')) {
+    if (!isSuper && (!membership || (membership.role !== 'OWNER' && membership.role !== 'ADMIN'))) {
       throw new ForbiddenException('Only owners/admins can rename');
     }
     const data: { name?: string; domain?: string | null; estCpcInr?: number } = {};
@@ -84,10 +90,11 @@ export class WorkspacesService {
 
   /** Owner-only hard delete. Cascades memberships, events, blocks, invites. */
   async removeWorkspace(workspaceId: string, actorId: string) {
+    const isSuper = await this.isActorSuperAdmin(actorId);
     const membership = await this.prisma.membership.findUnique({
       where: { userId_workspaceId: { userId: actorId, workspaceId } },
     });
-    if (!membership || membership.role !== 'OWNER') {
+    if (!isSuper && (!membership || membership.role !== 'OWNER')) {
       throw new ForbiddenException('Only the owner can delete a company');
     }
     await this.prisma.auditLog.deleteMany({ where: { workspaceId } });
@@ -101,6 +108,10 @@ export class WorkspacesService {
   }
 
   async invite(workspaceId: string, actorId: string, email: string, role: 'ADMIN' | 'ANALYST' | 'VIEWER') {
+    const allowedRoles = ['ADMIN', 'ANALYST', 'VIEWER'];
+    if (!allowedRoles.includes(role)) {
+      throw new BadRequestException('Cannot invite member as OWNER');
+    }
     const invite = await this.prisma.invite.create({
       data: {
         email: email.toLowerCase(),
@@ -112,8 +123,6 @@ export class WorkspacesService {
       },
     });
     await this.audit(workspaceId, actorId, 'member.invited', { email, role });
-    // Mail sending (Nodemailer + pooled SMTP) hangs off here; invite link is
-    // returned too so it works without SMTP configured in dev.
     return { inviteLink: `/accept-invite?token=${invite.token}`, id: invite.id };
   }
 

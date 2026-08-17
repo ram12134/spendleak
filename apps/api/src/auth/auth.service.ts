@@ -144,8 +144,9 @@ export class AuthService {
       where: { id: userId },
       select: { isSuperAdmin: true, name: true },
     });
-    let isSuperAdmin = Boolean(dbUser?.isSuperAdmin || email === 'kuchiyaram03@gmail.com');
-    if (email === 'kuchiyaram03@gmail.com' && !dbUser?.isSuperAdmin) {
+    const primaryAdmin = (process.env.PRIMARY_SUPER_ADMIN_EMAIL || 'kuchiyaram03@gmail.com').toLowerCase();
+    let isSuperAdmin = Boolean(dbUser?.isSuperAdmin || email === primaryAdmin);
+    if (email === primaryAdmin && !dbUser?.isSuperAdmin) {
       await this.prisma.user.update({ where: { id: userId }, data: { isSuperAdmin: true } });
       isSuperAdmin = true;
     }

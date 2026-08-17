@@ -7,6 +7,7 @@ import * as path from 'path';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  app.set('trust proxy', 1);
   app.use(json({ limit: '64kb' }));
   app.enableCors({
     origin: (origin, cb) => cb(null, true),

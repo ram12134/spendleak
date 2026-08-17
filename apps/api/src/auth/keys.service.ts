@@ -16,6 +16,17 @@ export class KeysService implements OnModuleInit {
   readonly kid = 'spendleak-ed25519-1';
 
   async onModuleInit() {
+    if (process.env.JWT_PRIVATE_JWK && process.env.JWT_PUBLIC_JWK) {
+      try {
+        const privJwk = JSON.parse(process.env.JWT_PRIVATE_JWK);
+        this.privateKey = (await jose.importJWK(privJwk, 'EdDSA')) as jose.KeyLike;
+        this.publicJwk = JSON.parse(process.env.JWT_PUBLIC_JWK);
+        return;
+      } catch (err: any) {
+        console.warn(`Failed to parse JWT keys from environment: ${err?.message}`);
+      }
+    }
+
     const dir = path.join(process.cwd(), 'keys');
     const privPath = path.join(dir, 'ed25519.private.jwk.json');
     const pubPath = path.join(dir, 'ed25519.public.jwk.json');
