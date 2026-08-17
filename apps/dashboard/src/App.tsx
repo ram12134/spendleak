@@ -3,6 +3,7 @@ import { api, getToken, setToken, getUser, setUser } from './api';
 import { Overview } from './components/Overview';
 import { IpsTable } from './components/IpsTable';
 import { Install } from './components/Install';
+import { ShieldHub } from './components/ShieldHub';
 import { SpendLeakLogo } from './components/SpendLeakLogo';
 import { SuperAdminView } from './components/SuperAdminView';
 
@@ -354,7 +355,7 @@ export default function App() {
   const isSuperAdmin = Boolean(currentUser?.isSuperAdmin || currentUser?.email === 'kuchiyaram03@gmail.com');
   const [wss, setWss] = useState<Workspace[] | null>(null);
   const [current, setCurrent] = useState(readSavedWs);
-  const [tab, setTab] = useState<'overview' | 'ips' | 'install' | 'settings' | 'superadmin'>('overview');
+  const [tab, setTab] = useState<'overview' | 'ips' | 'shield' | 'install' | 'settings' | 'superadmin'>('overview');
   const [adding, setAdding] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [renaming, setRenaming] = useState(false);
@@ -393,6 +394,7 @@ export default function App() {
   const titles = {
     overview: { h: 'Dashboard', p: 'Organic vs paid vs fraud for this company.' },
     ips: { h: 'Offending IPs', p: 'Ranked by fraud volume. Block to drop them at ingest.' },
+    shield: { h: 'Google & Meta Shield', p: 'Auto-pilot bot protection and campaign exclusion rules.' },
     install: { h: 'Install snippet', p: 'Drop this on every landing page your ads hit.' },
     settings: { h: 'Settings', p: 'Company details, click price, and danger zone.' },
     superadmin: { h: 'Super Admin Control Center', p: 'Platform observability, workspace switching, and super admin access management.' },
@@ -461,6 +463,9 @@ export default function App() {
         <button className={`nav-item ${!adding && tab === 'ips' ? 'active' : ''}`} onClick={() => { setTab('ips'); setAdding(false); }}>
           <span>◎</span> Offending IPs <span className="chev">›</span>
         </button>
+        <button className={`nav-item ${!adding && tab === 'shield' ? 'active' : ''}`} onClick={() => { setTab('shield'); setAdding(false); }}>
+          <span>🛡️</span> Google & Meta Shield <span className="chev">›</span>
+        </button>
         <button className={`nav-item ${!adding && tab === 'install' ? 'active' : ''}`} onClick={() => { setTab('install'); setAdding(false); }}>
           <span>{'{}'}</span> Install snippet <span className="chev">›</span>
         </button>
@@ -489,6 +494,9 @@ export default function App() {
             ))}
           </select>
           {ws && <span className="badge role">{ws.role}</span>}
+          <span className="badge" style={{ background: 'rgba(61, 255, 154, 0.12)', color: 'var(--organic)', border: '1px solid rgba(61, 255, 154, 0.3)', marginLeft: 6, fontSize: 11, fontWeight: 600 }}>
+            🛡️ Auto-Pilot: Active
+          </span>
           {isSuperAdmin && (
             <span className="badge" style={{ background: 'rgba(124,139,255,0.2)', color: '#7C8BFF', fontWeight: 700, border: '1px solid rgba(124,139,255,0.4)', marginLeft: 6 }}>
               ⚡ SUPER ADMIN
@@ -577,6 +585,8 @@ export default function App() {
                 <Overview workspaceId={ws?.id || ''} />
               ) : tab === 'ips' ? (
                 <IpsTable workspaceId={ws?.id || ''} />
+              ) : tab === 'shield' ? (
+                <ShieldHub workspace={ws} onSave={() => load(ws?.id)} />
               ) : tab === 'install' ? (
                 <Install trackingKey={ws?.trackingKey || ''} />
               ) : tab === 'superadmin' && isSuperAdmin ? (

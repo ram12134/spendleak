@@ -646,3 +646,30 @@ pre.snippet {
 @media (prefers-reduced-motion: reduce) {
   .seg, button.primary { transition: none; }
 }
+
+/* Forensic Drawer & Modal */
+.forensic-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(4, 7, 13, 0.75);
+  backdrop-filter: blur(4px);
+  z-index: 999;
+  display: flex;
+  justify-content: flex-end;
+}
+.forensic-drawer {
+  width: 100%;
+  max-width: 440px;
+  height: 100vh;
+  background: #0d131f;
+  border-left: 1px solid var(--line);
+  padding: 24px 20px;
+  overflow-y: auto;
+  box-shadow: -8px 0 32px rgba(0,0,0,0.6);
+  animation: slideDrawer 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+@keyframes slideDrawer {
+  from { transform: translateX(100%); }
+  to { transform: translateX(0); }
+}
+

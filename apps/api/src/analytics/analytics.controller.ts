@@ -85,16 +85,58 @@ export class AnalyticsController {
       HAVING count(*) FILTER (WHERE verdict = 'FRAUD') > 0 OR avg(score) >= 40
       ORDER BY fraud DESC, avgscore DESC
       LIMIT 50`;
+
     const blocked = await this.prisma.blockedIp.findMany({ where: { workspaceId } });
     const blockedSet = new Set(blocked.map((b) => normalizeIp(b.ip)));
-    return rows.map((r) => ({
-      ip: normalizeIp(r.ip) || r.ip,
-      events: Number(r.events),
-      fraudEvents: Number(r.fraud),
-      avgScore: Math.round(r.avgscore),
-      lastSeen: r.lastseen,
-      blocked: blockedSet.has(normalizeIp(r.ip)),
-    }));
+
+    const ipList = rows.map((r) => r.ip);
+    const latestEvents = ipList.length
+      ? await this.prisma.clickEvent.findMany({
+          where: { workspaceId, ip: { in: ipList } },
+          orderBy: { createdAt: 'desc' },
+          distinct: ['ip'],
+          select: { ip: true, signals: true, clickIds: true, userAgent: true, url: true, interacted: true },
+        })
+      : [];
+
+    const eventByIp = new Map(latestEvents.map((e) => [normalizeIp(e.ip) || e.ip, e]));
+
+    return rows.map((r) => {
+      const normIp = normalizeIp(r.ip) || r.ip;
+      const latest = eventByIp.get(normIp);
+      const signals = (latest?.signals as any) || {};
+      const clickIds = (latest?.clickIds as any) || {};
+
+      let reason = 'Abnormal Click Velocity';
+      if (signals.virtualGpu) reason = `Virtual Software GPU (${signals.virtualGpu})`;
+      else if (signals.webdriver) reason = 'Headless Webdriver Active';
+      else if (signals.botUserAgent) reason = 'Bot Automation User-Agent';
+      else if (signals.manyClickIdsSameIp) reason = `Click Farm (${signals.manyClickIdsSameIp} Ad IDs)`;
+      else if (signals.datacenterIp) reason = 'Datacenter / Cloud Server IP';
+      else if (signals.burstPerMinute) reason = `Burst Velocity (${signals.burstPerMinute}/min)`;
+
+      let channel = 'Organic';
+      if (clickIds.gclid || clickIds.gbraid || clickIds.wbraid) channel = 'Google Ads';
+      else if (clickIds.fbclid) channel = 'Meta Ads';
+      else if (clickIds.msclkid) channel = 'Microsoft Ads';
+      else if (clickIds.ttclid) channel = 'TikTok Ads';
+      else if (clickIds.utm_medium) channel = 'Paid Other';
+
+      return {
+        ip: normIp,
+        events: Number(r.events),
+        fraudEvents: Number(r.fraud),
+        avgScore: Math.round(r.avgscore),
+        lastSeen: r.lastseen,
+        blocked: blockedSet.has(normIp),
+        reason,
+        channel,
+        signals,
+        clickIds,
+        userAgent: latest?.userAgent || '',
+        interacted: latest?.interacted ?? false,
+      };
+    });
   }
 
   /** Recent raw events for the live feed. */

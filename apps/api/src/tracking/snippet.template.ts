@@ -15,6 +15,15 @@ export const SNIPPET_TEMPLATE = `(function () {
     for (var i = 0; i < s.length; i++) { h = (h * 31 + s.charCodeAt(i)) | 0; }
     return (h >>> 0).toString(16);
   }
+  function gpu() {
+    try {
+      var c = document.createElement("canvas");
+      var gl = c.getContext("webgl") || c.getContext("experimental-webgl");
+      if (!gl) return "";
+      var ext = gl.getExtension("WEBGL_debug_renderer_info");
+      return ext ? (gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) || "") : "";
+    } catch (e) { return ""; }
+  }
   var payload = {
     k: K,
     u: location.href,
@@ -26,7 +35,8 @@ export const SNIPPET_TEMPLATE = `(function () {
     wd: !!navigator.webdriver,
     pl: (navigator.plugins || []).length,
     hc: navigator.hardwareConcurrency || 0,
-    tt: "ontouchstart" in window
+    tt: "ontouchstart" in window,
+    gpu: gpu()
   };
   var eventId = null;
   fetch(A + "/v1/collect", {
