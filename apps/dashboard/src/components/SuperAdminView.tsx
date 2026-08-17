@@ -76,107 +76,109 @@ export function SuperAdminView() {
   };
 
   return (
-    <div className="super-admin-view" style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
+    <div className="super-admin-view" style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
       {overview && (
-        <div className="grid-metrics" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 16 }}>
-          <div className="card metric-card">
-            <span className="metric-label">TOTAL PLATFORM USERS</span>
-            <strong className="metric-value">{overview.totalUsers}</strong>
+        <div className="grid">
+          <div className="card">
+            <div className="label">Total Platform Users</div>
+            <div className="big">{overview.totalUsers.toLocaleString()}</div>
+            <div className="hint">Registered across platform</div>
           </div>
-          <div className="card metric-card">
-            <span className="metric-label">TOTAL WORKSPACES</span>
-            <strong className="metric-value">{overview.totalWorkspaces}</strong>
+          <div className="card">
+            <div className="label">Total Workspaces</div>
+            <div className="big">{overview.totalWorkspaces.toLocaleString()}</div>
+            <div className="hint">Active company accounts</div>
           </div>
-          <div className="card metric-card">
-            <span className="metric-label">TOTAL TRAFFIC EVENTS</span>
-            <strong className="metric-value">{overview.totalEvents}</strong>
+          <div className="card">
+            <div className="label">Total Traffic Events</div>
+            <div className="big">{overview.totalEvents.toLocaleString()}</div>
+            <div className="hint">Telemetry clicks captured</div>
           </div>
-          <div className="card metric-card">
-            <span className="metric-label">FRAUD EVENTS DETECTED</span>
-            <strong className="metric-value" style={{ color: '#F26D6D' }}>{overview.fraudEvents}</strong>
+          <div className="card">
+            <div className="label">Fraud Events Detected</div>
+            <div className="big" style={{ color: 'var(--leak)' }}>{overview.fraudEvents.toLocaleString()}</div>
+            <div className="hint">Blocked or flagged clicks</div>
           </div>
         </div>
       )}
 
-      <div className="card" style={{ padding: 24 }}>
-        <h3 style={{ fontSize: 16, fontWeight: 700, marginBottom: 6 }}>Grant Super Admin Access</h3>
-        <p className="sub" style={{ fontSize: 13, color: '#939AA8', marginBottom: 16 }}>
+      <div className="card" style={{ padding: 22 }}>
+        <h3 style={{ fontSize: 16, fontWeight: 700, margin: '0 0 6px' }}>Grant Super Admin Access</h3>
+        <p className="sub" style={{ fontSize: 13, color: 'var(--muted)', margin: '0 0 16px' }}>
           Super Admins can view any workspace, inspect telemetry operations, and manage platform permissions.
         </p>
 
-        <div style={{ display: 'flex', gap: 12, maxWidth: 500 }}>
+        <div style={{ display: 'flex', gap: 12, maxWidth: 520 }}>
           <input
             type="email"
             placeholder="Enter user email (e.g. user@company.com)"
             value={newEmail}
             onChange={(e) => setNewEmail(e.target.value)}
-            style={{ flex: 1, padding: '10px 14px', borderRadius: 8, border: '1px solid rgba(255,255,255,0.15)', background: '#0A0B0F', color: '#fff' }}
           />
           <button
             className="primary"
             disabled={busy || !newEmail.trim()}
             onClick={handleGrant}
-            style={{ padding: '10px 18px', borderRadius: 8, fontWeight: 700, cursor: 'pointer' }}
           >
             {busy ? 'Granting…' : 'Add Super Admin'}
           </button>
         </div>
 
-        {msg && <div style={{ color: '#4ADE9E', fontSize: 13, marginTop: 12 }}>{msg}</div>}
-        {err && <div style={{ color: '#F26D6D', fontSize: 13, marginTop: 12 }}>{err}</div>}
+        {msg && <div style={{ color: 'var(--accent)', fontSize: 13, marginTop: 12 }}>{msg}</div>}
+        {err && <div className="error" style={{ marginTop: 12 }}>{err}</div>}
       </div>
 
-      <div className="card" style={{ padding: 24 }}>
-        <h3 style={{ fontSize: 16, fontWeight: 700, marginBottom: 16 }}>Registered Users & Access Roles</h3>
+      <div className="card" style={{ padding: 22 }}>
+        <h3 style={{ fontSize: 16, fontWeight: 700, margin: '0 0 16px' }}>Registered Users & Access Roles</h3>
         
         <div style={{ overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+          <table>
             <thead>
-              <tr style={{ borderBottom: '1px solid rgba(255,255,255,0.1)', textAlign: 'left', color: '#6A7180' }}>
-                <th style={{ padding: '10px 12px' }}>USER</th>
-                <th style={{ padding: '10px 12px' }}>EMAIL</th>
-                <th style={{ padding: '10px 12px' }}>WORKSPACES</th>
-                <th style={{ padding: '10px 12px' }}>ROLE</th>
-                <th style={{ padding: '10px 12px' }}>REGISTERED</th>
-                <th style={{ padding: '10px 12px', textAlign: 'right' }}>ACTION</th>
+              <tr>
+                <th>User</th>
+                <th>Email</th>
+                <th>Workspaces</th>
+                <th>Role</th>
+                <th>Registered</th>
+                <th style={{ textAlign: 'right' }}>Action</th>
               </tr>
             </thead>
             <tbody>
               {users.map((u) => (
-                <tr key={u.id} style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
-                  <td style={{ padding: '12px', fontWeight: 600 }}>{u.name}</td>
-                  <td style={{ padding: '12px', color: '#939AA8' }}>{u.email}</td>
-                  <td style={{ padding: '12px', color: '#939AA8' }}>{u.workspaceCount}</td>
-                  <td style={{ padding: '12px' }}>
+                <tr key={u.id}>
+                  <td style={{ fontWeight: 600 }}>{u.name}</td>
+                  <td style={{ color: 'var(--muted)' }}>{u.email}</td>
+                  <td>{u.workspaceCount}</td>
+                  <td>
                     {u.isSuperAdmin ? (
-                      <span style={{ padding: '4px 10px', borderRadius: 20, background: 'rgba(124, 139, 255, 0.2)', color: '#7C8BFF', fontWeight: 700, fontSize: 11 }}>
+                      <span className="badge" style={{ background: 'rgba(124, 139, 255, 0.2)', color: '#7C8BFF', border: '1px solid rgba(124, 139, 255, 0.4)' }}>
                         SUPER ADMIN
                       </span>
                     ) : (
-                      <span style={{ padding: '4px 10px', borderRadius: 20, background: 'rgba(255, 255, 255, 0.08)', color: '#939AA8', fontSize: 11 }}>
+                      <span className="badge" style={{ background: 'rgba(255, 255, 255, 0.08)', color: 'var(--muted)' }}>
                         STANDARD USER
                       </span>
                     )}
                   </td>
-                  <td style={{ padding: '12px', color: '#6A7180', fontSize: 12 }}>
+                  <td style={{ color: 'var(--muted)', fontSize: 12 }}>
                     {new Date(u.createdAt).toLocaleDateString()}
                   </td>
-                  <td style={{ padding: '12px', textAlign: 'right' }}>
+                  <td style={{ textAlign: 'right' }}>
                     {u.isSuperAdmin ? (
                       u.email === 'kuchiyaram03@gmail.com' ? (
-                        <span style={{ fontSize: 12, color: '#6A7180' }}>Primary Admin</span>
+                        <span style={{ fontSize: 12, color: 'var(--muted)' }}>Primary Admin</span>
                       ) : (
                         <button
+                          className="danger-outline"
                           onClick={() => handleRevoke(u.email)}
-                          style={{ background: 'transparent', border: '1px solid rgba(242,109,109,0.3)', color: '#F26D6D', padding: '5px 10px', borderRadius: 6, fontSize: 12, cursor: 'pointer' }}
                         >
                           Revoke Access
                         </button>
                       )
                     ) : (
                       <button
+                        className="ghost"
                         onClick={() => { setNewEmail(u.email); handleGrant(); }}
-                        style={{ background: 'transparent', border: '1px solid rgba(124,139,255,0.3)', color: '#7C8BFF', padding: '5px 10px', borderRadius: 6, fontSize: 12, cursor: 'pointer' }}
                       >
                         Make Super Admin
                       </button>
