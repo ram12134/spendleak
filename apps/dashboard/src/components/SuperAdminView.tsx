@@ -114,6 +114,7 @@ export function SuperAdminView() {
             placeholder="Enter user email (e.g. user@company.com)"
             value={newEmail}
             onChange={(e) => setNewEmail(e.target.value)}
+            style={{ flex: 1 }}
           />
           <button
             className="primary"
