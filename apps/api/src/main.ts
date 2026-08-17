@@ -1,4 +1,4 @@
-﻿import { NestFactory } from '@nestjs/core';
+import { NestFactory } from '@nestjs/core';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module';
 import { json } from 'express';
@@ -15,7 +15,15 @@ async function bootstrap() {
 
   const dashDist = path.join(process.cwd(), '..', 'dashboard', 'dist');
   if (fs.existsSync(dashDist)) {
-    app.useStaticAssets(dashDist);
+    app.useStaticAssets(dashDist, {
+      setHeaders: (res, filePath) => {
+        if (filePath.endsWith('.html')) {
+          res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+          res.setHeader('Pragma', 'no-cache');
+          res.setHeader('Expires', '0');
+        }
+      },
+    });
   }
 
   await app.init();
@@ -35,7 +43,12 @@ async function bootstrap() {
       ) {
         return next();
       }
-      if (fs.existsSync(indexHtml)) return res.sendFile(indexHtml);
+      if (fs.existsSync(indexHtml)) {
+        res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+        res.setHeader('Pragma', 'no-cache');
+        res.setHeader('Expires', '0');
+        return res.sendFile(indexHtml);
+      }
       return next();
     });
   }
