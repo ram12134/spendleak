@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { api, getToken, setToken } from './api';
+import { api, getToken, setToken, getUser, setUser } from './api';
 import { Overview } from './components/Overview';
 import { IpsTable } from './components/IpsTable';
 import { Install } from './components/Install';
 import { SpendLeakLogo } from './components/SpendLeakLogo';
+import { SuperAdminView } from './components/SuperAdminView';
 
 type Workspace = { id: string; name: string; domain?: string | null; role: string; trackingKey: string; estCpcInr: number };
 
@@ -22,9 +23,9 @@ function Brand({ size = 'default' }: { size?: 'default' | 'hero' }) {
   );
 }
 
-function Login({ onDone }: { onDone: () => void }) {
-  const [mode, setMode] = useState<'login' | 'signup' | 'otp'>('login');
-  const [f, setF] = useState({ name: '', email: '', password: '', code: '' });
+function Login({ onDone }: { onDone: (user?: any) => void }) {
+  const [mode, setMode] = useState<'login' | 'signup' | 'otp' | 'forgot' | 'reset'>('login');
+  const [f, setF] = useState({ name: '', email: '', password: '', newPassword: '', code: '' });
   const [err, setErr] = useState('');
   const [info, setInfo] = useState('');
   const [busy, setBusy] = useState(false);
@@ -35,7 +36,8 @@ function Login({ onDone }: { onDone: () => void }) {
     try {
       const r = await api.login(f);
       setToken(r.token);
-      onDone();
+      setUser(r.user);
+      onDone(r.user);
     } catch (e: any) {
       setErr(e.message || 'Something went wrong');
     } finally {
@@ -65,7 +67,8 @@ function Login({ onDone }: { onDone: () => void }) {
     try {
       const r = await api.verifySignup({ email: f.email, code: f.code });
       setToken(r.token);
-      onDone();
+      setUser(r.user);
+      onDone(r.user);
     } catch (e: any) {
       setErr(e.message || 'Something went wrong');
     } finally {
@@ -73,14 +76,61 @@ function Login({ onDone }: { onDone: () => void }) {
     }
   };
 
+  const sendResetOtp = async () => {
+    setBusy(true);
+    setErr('');
+    setInfo('');
+    try {
+      await api.sendForgotPasswordOtp({ email: f.email });
+      setMode('reset');
+      setInfo(`We sent a 6-digit code to ${f.email}. Check inbox and spam.`);
+      setF((prev) => ({ ...prev, code: '', newPassword: '' }));
+    } catch (e: any) {
+      setErr(e.message || 'Could not send reset code');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const resetPassword = async () => {
+    setBusy(true);
+    setErr('');
+    try {
+      const r = await api.resetPasswordWithOtp({
+        email: f.email,
+        code: f.code,
+        newPassword: f.newPassword,
+      });
+      setToken(r.token);
+      setUser(r.user);
+      onDone(r.user);
+    } catch (e: any) {
+      setErr(e.message || 'Could not reset password');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const title =
-    mode === 'login' ? 'Welcome back' : mode === 'otp' ? 'Verify your email' : 'Create your account';
+    mode === 'login'
+      ? 'Welcome back'
+      : mode === 'otp'
+        ? 'Verify your email'
+        : mode === 'forgot'
+          ? 'Reset your password'
+          : mode === 'reset'
+            ? 'Set new password'
+            : 'Create your account';
   const sub =
     mode === 'login'
       ? 'Sign in to your fraud console'
       : mode === 'otp'
         ? `Enter the code we sent to ${f.email}`
-        : 'Add companies, drop the snippet, catch the leak';
+        : mode === 'forgot'
+          ? 'Enter your email to receive a password reset code'
+          : mode === 'reset'
+            ? `Enter the 6-digit code sent to ${f.email} and choose a new password`
+            : 'Add companies, drop the snippet, catch the leak';
 
   return (
     <div className="auth-shell">
@@ -112,25 +162,40 @@ function Login({ onDone }: { onDone: () => void }) {
           <div className="auth-card">
             <h2>{title}</h2>
             <p className="sub">{sub}</p>
+
             {mode === 'signup' && (
               <div className="field">
                 <label>Full name</label>
                 <input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Your name" />
               </div>
             )}
-            {mode !== 'otp' && (
-              <>
-                <div className="field">
-                  <label>Email</label>
-                  <input value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} placeholder="you@company.com" />
-                </div>
-                <div className="field">
-                  <label>Password</label>
-                  <input type="password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} placeholder="At least 8 characters" />
-                </div>
-              </>
+
+            {(mode === 'login' || mode === 'signup' || mode === 'forgot') && (
+              <div className="field">
+                <label>Email</label>
+                <input value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} placeholder="you@company.com" />
+              </div>
             )}
-            {mode === 'otp' && (
+
+            {(mode === 'login' || mode === 'signup') && (
+              <div className="field">
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                  <label style={{ margin: 0 }}>Password</label>
+                  {mode === 'login' && (
+                    <button
+                      type="button"
+                      style={{ background: 'none', border: 'none', color: '#7C8BFF', fontSize: 12, cursor: 'pointer', padding: 0 }}
+                      onClick={() => { setMode('forgot'); setErr(''); setInfo(''); }}
+                    >
+                      Forgot password?
+                    </button>
+                  )}
+                </div>
+                <input type="password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} placeholder="At least 8 characters" />
+              </div>
+            )}
+
+            {(mode === 'otp' || mode === 'reset') && (
               <div className="field">
                 <label>Verification code</label>
                 <input
@@ -142,8 +207,22 @@ function Login({ onDone }: { onDone: () => void }) {
                 />
               </div>
             )}
-            {info && <p className="sub" style={{ marginTop: 0 }}>{info}</p>}
+
+            {mode === 'reset' && (
+              <div className="field">
+                <label>New password</label>
+                <input
+                  type="password"
+                  value={f.newPassword}
+                  onChange={(e) => setF({ ...f, newPassword: e.target.value })}
+                  placeholder="At least 8 characters"
+                />
+              </div>
+            )}
+
+            {info && <p className="sub" style={{ marginTop: 0, color: '#4ADE9E' }}>{info}</p>}
             {err && <div className="error">{err}</div>}
+
             <button
               className="primary"
               style={{ width: '100%' }}
@@ -151,6 +230,8 @@ function Login({ onDone }: { onDone: () => void }) {
               onClick={() => {
                 if (mode === 'login') return submitLogin();
                 if (mode === 'signup') return sendOtp();
+                if (mode === 'forgot') return sendResetOtp();
+                if (mode === 'reset') return resetPassword();
                 return verifyOtp();
               }}
             >
@@ -160,10 +241,22 @@ function Login({ onDone }: { onDone: () => void }) {
                   ? 'Sign in'
                   : mode === 'otp'
                     ? 'Verify & create account'
-                    : 'Send verification code'}
+                    : mode === 'forgot'
+                      ? 'Send reset code'
+                      : mode === 'reset'
+                        ? 'Reset password & sign in'
+                        : 'Send verification code'}
             </button>
+
             <div className="auth-switch">
-              {mode === 'otp' ? (
+              {mode === 'forgot' || mode === 'reset' ? (
+                <button
+                  type="button"
+                  onClick={() => { setMode('login'); setErr(''); setInfo(''); }}
+                >
+                  ← Back to Sign in
+                </button>
+              ) : mode === 'otp' ? (
                 <>
                   Wrong email?{' '}
                   <button type="button" onClick={() => { setMode('signup'); setErr(''); setInfo(''); setF({ ...f, code: '' }); }}>
@@ -257,9 +350,11 @@ function saveWs(id: string) {
 
 export default function App() {
   const [authed, setAuthed] = useState(!!getToken());
+  const [currentUser, setCurrentUser] = useState(getUser());
+  const isSuperAdmin = Boolean(currentUser?.isSuperAdmin || currentUser?.email === 'kuchiyaram03@gmail.com');
   const [wss, setWss] = useState<Workspace[] | null>(null);
   const [current, setCurrent] = useState(readSavedWs);
-  const [tab, setTab] = useState<'overview' | 'ips' | 'install' | 'settings'>('overview');
+  const [tab, setTab] = useState<'overview' | 'ips' | 'install' | 'settings' | 'superadmin'>('overview');
   const [adding, setAdding] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [renaming, setRenaming] = useState(false);
@@ -288,18 +383,19 @@ export default function App() {
   };
   useEffect(() => { if (authed) load(); }, [authed]);
 
-  if (!authed) return <Login onDone={() => setAuthed(true)} />;
+  if (!authed) return <Login onDone={(u) => { setAuthed(true); if (u) setCurrentUser(u); }} />;
   if (!wss) return <div className="loading">Loading your console…</div>;
 
   const ws = wss.find((w) => w.id === current);
   const initial = (ws?.name || 'S').slice(0, 1).toUpperCase();
-  const canManage = ws?.role === 'OWNER' || ws?.role === 'ADMIN';
+  const canManage = ws?.role === 'OWNER' || ws?.role === 'ADMIN' || isSuperAdmin;
 
   const titles = {
     overview: { h: 'Dashboard', p: 'Organic vs paid vs fraud for this company.' },
     ips: { h: 'Offending IPs', p: 'Ranked by fraud volume. Block to drop them at ingest.' },
     install: { h: 'Install snippet', p: 'Drop this on every landing page your ads hit.' },
     settings: { h: 'Settings', p: 'Company details, click price, and danger zone.' },
+    superadmin: { h: 'Super Admin Control Center', p: 'Platform observability, workspace switching, and super admin access management.' },
   } as const;
 
   const openSettings = () => {
@@ -368,6 +464,11 @@ export default function App() {
         <button className={`nav-item ${!adding && tab === 'install' ? 'active' : ''}`} onClick={() => { setTab('install'); setAdding(false); }}>
           <span>{'{}'}</span> Install snippet <span className="chev">›</span>
         </button>
+        {isSuperAdmin && (
+          <button className={`nav-item ${!adding && tab === 'superadmin' ? 'active' : ''}`} onClick={() => { setTab('superadmin'); setAdding(false); }}>
+            <span>⚡</span> Super Admin <span className="chev">›</span>
+          </button>
+        )}
         <div className="sidebar-foot">
           <button className="nav-item" onClick={() => setAdding(true)}>
             <span>＋</span> Add company
@@ -388,6 +489,11 @@ export default function App() {
             ))}
           </select>
           {ws && <span className="badge role">{ws.role}</span>}
+          {isSuperAdmin && (
+            <span className="badge" style={{ background: 'rgba(124,139,255,0.2)', color: '#7C8BFF', fontWeight: 700, border: '1px solid rgba(124,139,255,0.4)', marginLeft: 6 }}>
+              ⚡ SUPER ADMIN
+            </span>
+          )}
           <div className="spacer" />
           <button className="avatar-btn" onClick={() => setMenuOpen((v) => !v)} aria-label="Account menu">
             {initial}
@@ -436,10 +542,15 @@ export default function App() {
               <button type="button" onClick={openSettings} disabled={!ws}>
                 Settings
               </button>
+              {isSuperAdmin && (
+                <button type="button" onClick={() => { setTab('superadmin'); setAdding(false); setMenuOpen(false); }}>
+                  Super Admin Panel
+                </button>
+              )}
               <button
                 type="button"
                 className="danger"
-                onClick={() => { setToken(null); setAuthed(false); setMenuOpen(false); }}
+                onClick={() => { setToken(null); setUser(null); setCurrentUser(null); setAuthed(false); setMenuOpen(false); }}
               >
                 Sign out
               </button>
@@ -448,7 +559,7 @@ export default function App() {
         </header>
 
         <main className="page">
-          {adding || !ws ? (
+          {adding || (!ws && tab !== 'superadmin') ? (
             <NewWorkspace
               onCreated={(created) => {
                 setAdding(false);
@@ -463,11 +574,13 @@ export default function App() {
                 <p>{titles[tab].p}</p>
               </div>
               {tab === 'overview' ? (
-                <Overview workspaceId={ws.id} />
+                <Overview workspaceId={ws?.id || ''} />
               ) : tab === 'ips' ? (
-                <IpsTable workspaceId={ws.id} />
+                <IpsTable workspaceId={ws?.id || ''} />
               ) : tab === 'install' ? (
-                <Install trackingKey={ws.trackingKey} />
+                <Install trackingKey={ws?.trackingKey || ''} />
+              ) : tab === 'superadmin' && isSuperAdmin ? (
+                <SuperAdminView />
               ) : (
                 <div className="card settings-card">
                   <h2>Company details</h2>
@@ -500,11 +613,11 @@ export default function App() {
                   </div>
                   <div className="field">
                     <label>Tracking key</label>
-                    <input value={ws.trackingKey} readOnly className="mono" />
+                    <input value={ws?.trackingKey || ''} readOnly className="mono" />
                   </div>
                   <div className="field">
                     <label>Your role</label>
-                    <input value={ws.role} readOnly />
+                    <input value={ws?.role || ''} readOnly />
                   </div>
                   {canManage && (
                     <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
@@ -514,7 +627,7 @@ export default function App() {
                       {settingsMsg && <span className="settings-msg">{settingsMsg}</span>}
                     </div>
                   )}
-                  {ws.role === 'OWNER' && (
+                  {ws?.role === 'OWNER' && (
                     <div className="danger-zone">
                       <h3>Danger zone</h3>
                       <p>Delete this company and all its events, blocked IPs, and tracking data.</p>

@@ -30,6 +30,16 @@ export class AuthController {
     return this.auth.login(b.email, b.password);
   }
 
+  @Post('auth/forgot-password/send-otp')
+  sendForgotPasswordOtp(@Body() b: { email: string }) {
+    return this.auth.sendForgotPasswordOtp(b.email);
+  }
+
+  @Post('auth/forgot-password/reset')
+  resetPasswordWithOtp(@Body() b: { email: string; code: string; newPassword: string }) {
+    return this.auth.resetPasswordWithOtp(b.email, b.code, b.newPassword);
+  }
+
   @Post('auth/logout-all')
   @UseGuards(JwtAuthGuard)
   async logoutAll(@Req() req: any) {

@@ -32,6 +32,20 @@ async function req(path: string, opts: RequestInit = {}, workspaceId?: string) {
   return res.json();
 }
 
+let userObj: { id: string; email: string; name?: string; isSuperAdmin?: boolean } | null = (() => {
+  try {
+    const raw = sessionStorage.getItem('sl_user');
+    return raw ? JSON.parse(raw) : null;
+  } catch { return null; }
+})();
+
+export const setUser = (u: any) => {
+  userObj = u;
+  if (u) sessionStorage.setItem('sl_user', JSON.stringify(u));
+  else sessionStorage.removeItem('sl_user');
+};
+export const getUser = () => userObj;
+
 export const api = {
   sendSignupOtp: (b: { email: string; name: string; password: string }) =>
     req('/auth/signup/send-otp', { method: 'POST', body: JSON.stringify(b) }),
@@ -39,6 +53,10 @@ export const api = {
     req('/auth/signup/verify', { method: 'POST', body: JSON.stringify(b) }),
   signup: (b: object) => req('/auth/signup', { method: 'POST', body: JSON.stringify(b) }),
   login: (b: object) => req('/auth/login', { method: 'POST', body: JSON.stringify(b) }),
+  sendForgotPasswordOtp: (b: { email: string }) =>
+    req('/auth/forgot-password/send-otp', { method: 'POST', body: JSON.stringify(b) }),
+  resetPasswordWithOtp: (b: { email: string; code: string; newPassword: string }) =>
+    req('/auth/forgot-password/reset', { method: 'POST', body: JSON.stringify(b) }),
   workspaces: () => req('/workspaces'),
   createWorkspace: (b: object) => req('/workspaces', { method: 'POST', body: JSON.stringify(b) }),
   renameWorkspace: (ws: string, b: { name?: string; domain?: string; estCpcInr?: number }) =>
@@ -52,6 +70,12 @@ export const api = {
     req(`/workspaces/${ws}/blocked-ips`, { method: 'POST', body: JSON.stringify({ ip, reason }) }),
   unblockIp: (ws: string, ip: string) =>
     req(`/workspaces/${ws}/blocked-ips/${encodeURIComponent(ip)}`, { method: 'DELETE' }),
+  
+  // Super Admin Endpoints
+  superAdminUsers: () => req('/v1/superadmin/users'),
+  grantSuperAdmin: (email: string) => req('/v1/superadmin/grant', { method: 'POST', body: JSON.stringify({ email }) }),
+  revokeSuperAdmin: (email: string) => req('/v1/superadmin/revoke', { method: 'POST', body: JSON.stringify({ email }) }),
+  superAdminOverview: () => req('/v1/superadmin/overview'),
 };
 
 export const apiOrigin = API || (typeof window !== 'undefined' ? window.location.origin : '');

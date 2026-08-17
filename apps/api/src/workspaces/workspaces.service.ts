@@ -28,8 +28,28 @@ export class WorkspacesService {
     return ws;
   }
 
-  /** Powers the workspace switcher in the dashboard. */
+  /** Powers the workspace switcher in the dashboard. Super Admins get ALL workspaces. */
   async listForUser(userId: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { isSuperAdmin: true, email: true },
+    });
+    const isSuperAdmin = Boolean(user?.isSuperAdmin || user?.email === 'kuchiyaram03@gmail.com');
+
+    if (isSuperAdmin) {
+      const allWorkspaces = await this.prisma.workspace.findMany({
+        orderBy: { createdAt: 'asc' },
+      });
+      return allWorkspaces.map((w) => ({
+        id: w.id,
+        name: w.name,
+        domain: w.domain,
+        role: 'SUPER_ADMIN',
+        trackingKey: w.trackingKey,
+        estCpcInr: w.estCpcInr,
+      }));
+    }
+
     const memberships = await this.prisma.membership.findMany({
       where: { userId },
       include: { workspace: true },

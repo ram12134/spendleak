@@ -12,6 +12,7 @@ model User {
   email        String       @unique
   name         String
   passwordHash String
+  isSuperAdmin Boolean      @default(false)
   createdAt    DateTime     @default(now())
   memberships  Membership[]
   auditLogs    AuditLog[]
