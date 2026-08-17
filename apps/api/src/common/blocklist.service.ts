@@ -64,11 +64,9 @@ export class BlocklistService implements OnModuleInit {
       // fall through to Postgres
     }
 
-    const row = await this.prisma.blockedIp.findFirst({
+    const row = await this.prisma.blockedIp.findUnique({
       where: {
-        workspaceId,
-        // Match both normalized and legacy IPv6-mapped forms
-        OR: [{ ip }, { ip: `::ffff:${ip}` }],
+        workspaceId_ip: { workspaceId, ip },
       },
       select: { id: true },
     });

@@ -7,8 +7,13 @@ export function Overview({ workspaceId }: { workspaceId: string }) {
   const [series, setSeries] = useState<any[]>([]);
 
   useEffect(() => {
-    api.overview(workspaceId).then(setO);
-    api.timeseries(workspaceId).then((rows) => {
+    let active = true;
+    Promise.all([
+      api.overview(workspaceId),
+      api.timeseries(workspaceId),
+    ]).then(([overviewData, rows]) => {
+      if (!active) return;
+      setO(overviewData);
       const byDay: Record<string, any> = {};
       for (const r of rows) {
         const d = new Date(r.day).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
@@ -18,7 +23,9 @@ export function Overview({ workspaceId }: { workspaceId: string }) {
         else byDay[d].paidVerified += r.count;
       }
       setSeries(Object.values(byDay));
-    });
+    }).catch(() => {});
+
+    return () => { active = false; };
   }, [workspaceId]);
 
   if (!o) return <p className="loading">Loading metrics…</p>;

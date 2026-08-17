@@ -22,6 +22,8 @@ async function bootstrap() {
           res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
           res.setHeader('Pragma', 'no-cache');
           res.setHeader('Expires', '0');
+        } else if (filePath.includes('assets') || filePath.endsWith('.js') || filePath.endsWith('.css') || filePath.endsWith('.svg')) {
+          res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
         }
       },
     });

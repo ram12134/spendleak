@@ -190,10 +190,6 @@ export class WorkspacesService {
   async blockIp(workspaceId: string, actorId: string, ipRaw: string, reason?: string) {
     const ip = normalizeIp(ipRaw);
     if (!ip) throw new Error('invalid_ip');
-    // Drop legacy IPv6-mapped duplicates so one canonical row remains
-    await this.prisma.blockedIp.deleteMany({
-      where: { workspaceId, ip: `::ffff:${ip}` },
-    });
     await this.prisma.blockedIp.upsert({
       where: { workspaceId_ip: { workspaceId, ip } },
       create: { workspaceId, ip, reason, blockedBy: actorId },
@@ -207,7 +203,7 @@ export class WorkspacesService {
   async unblockIp(workspaceId: string, actorId: string, ipRaw: string) {
     const ip = normalizeIp(ipRaw);
     await this.prisma.blockedIp.deleteMany({
-      where: { workspaceId, OR: [{ ip }, { ip: `::ffff:${ip}` }] },
+      where: { workspaceId, ip },
     });
     await this.blocklist.unblock(workspaceId, ip);
     await this.audit(workspaceId, actorId, 'ip.unblocked', { ip });

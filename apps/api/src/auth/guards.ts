@@ -36,7 +36,6 @@ export class JwtAuthGuard implements CanActivate {
   constructor(
     private keys: KeysService,
     private auth: AuthService,
-    private prisma: PrismaService,
   ) {}
 
   async canActivate(ctx: ExecutionContext): Promise<boolean> {
@@ -45,26 +44,15 @@ export class JwtAuthGuard implements CanActivate {
     if (!header?.startsWith('Bearer ')) throw new UnauthorizedException('Missing bearer token');
     try {
       const payload = await this.keys.verify(header.slice(7));
-      const ok = await this.auth.checkVersion(payload.sub as string, Number(payload.pv ?? 0));
+      const userId = payload.sub as string;
+      const ok = await this.auth.checkVersion(userId, Number(payload.pv ?? 0));
       if (!ok) throw new UnauthorizedException('Session revoked');
-      
-      const user = await this.prisma.user.findUnique({
-        where: { id: payload.sub as string },
-        select: { id: true, email: true, isSuperAdmin: true },
-      });
-      if (!user) throw new UnauthorizedException('User not found');
 
       const primaryAdmin = (process.env.PRIMARY_SUPER_ADMIN_EMAIL || 'kuchiyaram03@gmail.com').toLowerCase();
-      let isSuperAdmin = Boolean(user.isSuperAdmin || user.email?.toLowerCase() === primaryAdmin);
-      if (user.email?.toLowerCase() === primaryAdmin && !user.isSuperAdmin) {
-        await this.prisma.user.update({
-          where: { id: user.id },
-          data: { isSuperAdmin: true },
-        });
-        isSuperAdmin = true;
-      }
+      const email = String(payload.email || '').toLowerCase();
+      const isSuperAdmin = Boolean(payload.isSuperAdmin || email === primaryAdmin);
 
-      req.user = { id: user.id, email: user.email, isSuperAdmin };
+      req.user = { id: userId, email, isSuperAdmin };
       return true;
     } catch (e) {
       if (e instanceof UnauthorizedException) throw e;
