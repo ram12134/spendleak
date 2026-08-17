@@ -1,4 +1,4 @@
-﻿# ---- build dashboard ----
+# ---- build dashboard ----
 FROM node:20-bookworm-slim AS dashboard-build
 WORKDIR /app/dashboard
 COPY apps/dashboard/package.json apps/dashboard/package-lock.json ./
@@ -30,4 +30,4 @@ COPY --from=api-build /app/api/node_modules/.prisma ./node_modules/.prisma
 COPY --from=api-build /app/api/node_modules/@prisma ./node_modules/@prisma
 COPY --from=dashboard-build /app/dashboard/dist /app/dashboard/dist
 EXPOSE 4000
-CMD ["sh", "-c", "npx prisma migrate deploy && node dist/main.js"]
+CMD ["sh", "-c", "npx prisma db push --accept-data-loss && node dist/main.js"]
