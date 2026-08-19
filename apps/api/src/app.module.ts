@@ -9,6 +9,7 @@ import { AnalyticsModule } from './analytics/analytics.module';
 import { HealthController } from './health.controller';
 
 import { SuperAdminModule } from './superadmin/superadmin.module';
+import { IntegrationsModule } from './integrations/integrations.module';
 
 @Global()
 @Module({
@@ -18,7 +19,7 @@ import { SuperAdminModule } from './superadmin/superadmin.module';
 export class CoreModule {}
 
 @Module({
-  imports: [CoreModule, AuthModule, WorkspacesModule, TrackingModule, AnalyticsModule, SuperAdminModule],
+  imports: [CoreModule, AuthModule, WorkspacesModule, TrackingModule, AnalyticsModule, SuperAdminModule, IntegrationsModule],
   controllers: [HealthController],
 })
 export class AppModule {}

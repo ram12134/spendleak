@@ -1,17 +1,38 @@
 import { useState } from 'react';
+import { api } from '../api';
 
 export function ShieldHub({ workspace, onSave }: { workspace: any; onSave?: () => void }) {
-  const [autoBlock, setAutoBlock] = useState(true);
-  const [threshold, setThreshold] = useState(75);
+  const [autoBlock, setAutoBlock] = useState(workspace?.autoBlockEnabled ?? true);
+  const [threshold, setThreshold] = useState(workspace?.autoBlockThreshold ?? 75);
   const [burstLimit, setBurstLimit] = useState(3);
   const [savedMsg, setSavedMsg] = useState('');
-  const [googleConnected, setGoogleConnected] = useState(true);
-  const [metaConnected, setMetaConnected] = useState(true);
+  const [googleConnected, setGoogleConnected] = useState(workspace?.googleSyncActive ?? true);
+  const [googleCustomerId, setGoogleCustomerId] = useState(workspace?.googleCustomerId || '');
+  const [metaConnected, setMetaConnected] = useState(workspace?.metaSyncActive ?? true);
+  const [metaPixelId, setMetaPixelId] = useState(workspace?.metaPixelId || '');
+  const [busy, setBusy] = useState(false);
 
-  const handleSave = () => {
-    setSavedMsg('Auto-Pilot Shield rules updated successfully!');
-    setTimeout(() => setSavedMsg(''), 3000);
-    if (onSave) onSave();
+  const handleSave = async () => {
+    if (!workspace?.id) return;
+    setBusy(true);
+    setSavedMsg('');
+    try {
+      await api.renameWorkspace(workspace.id, {
+        autoBlockEnabled: autoBlock,
+        autoBlockThreshold: threshold,
+        googleSyncActive: googleConnected,
+        googleCustomerId: googleCustomerId.trim() || undefined,
+        metaSyncActive: metaConnected,
+        metaPixelId: metaPixelId.trim() || undefined,
+      });
+      setSavedMsg('✓ Auto-Pilot rules saved & active');
+      setTimeout(() => setSavedMsg(''), 3500);
+      if (onSave) onSave();
+    } catch (err: any) {
+      setSavedMsg(err.message || 'Could not save rules');
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (

@@ -3,6 +3,7 @@ import { PrismaService } from '../common/prisma.service';
 import { RedisService } from '../common/redis.service';
 import { BlocklistService } from '../common/blocklist.service';
 import { normalizeIp } from '../common/ip';
+import { GoogleAdsService } from '../integrations/google-ads.service';
 import { nanoid } from 'nanoid';
 
 @Injectable()
@@ -11,6 +12,7 @@ export class WorkspacesService {
     private prisma: PrismaService,
     private redis: RedisService,
     private blocklist: BlocklistService,
+    private googleAds: GoogleAdsService,
   ) {}
 
   private async isActorSuperAdmin(userId: string): Promise<boolean> {
@@ -39,26 +41,30 @@ export class WorkspacesService {
 
   /** Powers the workspace switcher in the dashboard. Super Admins get ALL workspaces. */
   async listForUser(userId: string) {
-    const isSuperAdmin = await this.isActorSuperAdmin(userId);
-
-    if (isSuperAdmin) {
-      const allWorkspaces = await this.prisma.workspace.findMany({
-        orderBy: { createdAt: 'asc' },
+    const isSuper = await this.isActorSuperAdmin(userId);
+    if (isSuper) {
+      const all = await this.prisma.workspace.findMany({
+        orderBy: { createdAt: 'desc' },
+        include: { memberships: { where: { userId } } },
       });
-      return allWorkspaces.map((w) => ({
+      return all.map((w) => ({
         id: w.id,
         name: w.name,
         domain: w.domain,
-        role: 'SUPER_ADMIN',
+        role: w.memberships[0]?.role || 'SUPER_ADMIN',
         trackingKey: w.trackingKey,
         estCpcInr: w.estCpcInr,
+        autoBlockEnabled: w.autoBlockEnabled,
+        autoBlockThreshold: w.autoBlockThreshold,
+        googleSyncActive: w.googleSyncActive,
+        metaSyncActive: w.metaSyncActive,
       }));
     }
 
     const memberships = await this.prisma.membership.findMany({
       where: { userId },
       include: { workspace: true },
-      orderBy: { createdAt: 'asc' },
+      orderBy: { createdAt: 'desc' },
     });
     return memberships.map((m) => ({
       id: m.workspace.id,
@@ -67,24 +73,53 @@ export class WorkspacesService {
       role: m.role,
       trackingKey: m.workspace.trackingKey,
       estCpcInr: m.workspace.estCpcInr,
+      autoBlockEnabled: m.workspace.autoBlockEnabled,
+      autoBlockThreshold: m.workspace.autoBlockThreshold,
+      googleSyncActive: m.workspace.googleSyncActive,
+      metaSyncActive: m.workspace.metaSyncActive,
     }));
   }
 
-  async rename(workspaceId: string, actorId: string, patch: { name?: string; domain?: string; estCpcInr?: number }) {
+  async update(
+    workspaceId: string,
+    actorId: string,
+    patch: {
+      name?: string;
+      domain?: string;
+      estCpcInr?: number;
+      autoBlockEnabled?: boolean;
+      autoBlockThreshold?: number;
+      googleCustomerId?: string;
+      googleRefreshToken?: string;
+      googleSyncActive?: boolean;
+      metaPixelId?: string;
+      metaAccessToken?: string;
+      metaSyncActive?: boolean;
+    },
+  ) {
     const isSuper = await this.isActorSuperAdmin(actorId);
     const membership = await this.prisma.membership.findUnique({
       where: { userId_workspaceId: { userId: actorId, workspaceId } },
     });
     if (!isSuper && (!membership || (membership.role !== 'OWNER' && membership.role !== 'ADMIN'))) {
-      throw new ForbiddenException('Only owners/admins can rename');
+      throw new ForbiddenException('Admin role required');
     }
-    const data: { name?: string; domain?: string | null; estCpcInr?: number } = {};
+    const data: any = {};
     if (patch.name?.trim()) data.name = patch.name.trim();
     if (patch.domain !== undefined) data.domain = patch.domain.trim() || null;
     if (typeof patch.estCpcInr === 'number' && Number.isFinite(patch.estCpcInr)) data.estCpcInr = patch.estCpcInr;
+    if (typeof patch.autoBlockEnabled === 'boolean') data.autoBlockEnabled = patch.autoBlockEnabled;
+    if (typeof patch.autoBlockThreshold === 'number') data.autoBlockThreshold = patch.autoBlockThreshold;
+    if (patch.googleCustomerId !== undefined) data.googleCustomerId = patch.googleCustomerId;
+    if (patch.googleRefreshToken !== undefined) data.googleRefreshToken = patch.googleRefreshToken;
+    if (typeof patch.googleSyncActive === 'boolean') data.googleSyncActive = patch.googleSyncActive;
+    if (patch.metaPixelId !== undefined) data.metaPixelId = patch.metaPixelId;
+    if (patch.metaAccessToken !== undefined) data.metaAccessToken = patch.metaAccessToken;
+    if (typeof patch.metaSyncActive === 'boolean') data.metaSyncActive = patch.metaSyncActive;
+
     if (!Object.keys(data).length) throw new Error('nothing_to_update');
     const ws = await this.prisma.workspace.update({ where: { id: workspaceId }, data });
-    await this.audit(workspaceId, actorId, 'workspace.renamed', data);
+    await this.audit(workspaceId, actorId, 'workspace.updated', data);
     return ws;
   }
 

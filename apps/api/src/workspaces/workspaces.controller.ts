@@ -25,12 +25,25 @@ export class WorkspacesController {
   @Patch(':workspaceId')
   @UseGuards(WorkspaceGuard)
   @RequirePermissions('workspace.manage')
-  rename(
+  update(
     @Req() req: any,
     @Param('workspaceId') id: string,
-    @Body() b: { name?: string; domain?: string; estCpcInr?: number },
+    @Body()
+    b: {
+      name?: string;
+      domain?: string;
+      estCpcInr?: number;
+      autoBlockEnabled?: boolean;
+      autoBlockThreshold?: number;
+      googleCustomerId?: string;
+      googleRefreshToken?: string;
+      googleSyncActive?: boolean;
+      metaPixelId?: string;
+      metaAccessToken?: string;
+      metaSyncActive?: boolean;
+    },
   ) {
-    return this.ws.rename(id, req.user.id, b);
+    return this.ws.update(id, req.user.id, b);
   }
 
   @Delete(':workspaceId')

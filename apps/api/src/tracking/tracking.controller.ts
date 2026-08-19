@@ -5,6 +5,8 @@ import { RedisService } from '../common/redis.service';
 import { BlocklistService } from '../common/blocklist.service';
 import { normalizeIp } from '../common/ip';
 import { FraudService, CollectPayload } from '../fraud/fraud.service';
+import { GoogleAdsService } from '../integrations/google-ads.service';
+import { MetaCapiService } from '../integrations/meta-capi.service';
 import { SNIPPET_TEMPLATE } from './snippet.template';
 
 function clientIp(req: Request): string {
@@ -18,6 +20,8 @@ export class TrackingController {
     private redis: RedisService,
     private fraud: FraudService,
     private blocklist: BlocklistService,
+    private googleAds: GoogleAdsService,
+    private metaCapi: MetaCapiService,
   ) {}
 
   /** Customer pastes: <script async src="https://api.spendleak.in/s/sl_xxx.js"></script> */
@@ -42,10 +46,16 @@ export class TrackingController {
     if (!p?.k || !p?.u) return res.status(400).json({ error: 'bad payload' });
     const cacheKey = `wsbykey:${p.k}`;
     let workspaceId = await this.redis.get(cacheKey);
+    let wsMeta: { id: string; autoBlockEnabled: boolean; autoBlockThreshold: number } | null = null;
+
     if (!workspaceId) {
-      const ws = await this.prisma.workspace.findUnique({ where: { trackingKey: p.k } });
+      const ws = await this.prisma.workspace.findUnique({
+        where: { trackingKey: p.k },
+        select: { id: true, autoBlockEnabled: true, autoBlockThreshold: true },
+      });
       if (!ws) return res.status(404).json({ error: 'unknown key' });
       workspaceId = ws.id;
+      wsMeta = ws;
       await this.redis.set(cacheKey, workspaceId, 'EX', 600);
     }
 
@@ -74,6 +84,42 @@ export class TrackingController {
         verdict: scored.verdict,
       },
     });
+
+    // Real-Time Auto-Pilot Defense Trigger
+    if (!wsMeta) {
+      wsMeta = await this.prisma.workspace.findUnique({
+        where: { id: workspaceId },
+        select: { id: true, autoBlockEnabled: true, autoBlockThreshold: true },
+      });
+    }
+
+    const autoBlockThreshold = wsMeta?.autoBlockThreshold ?? 75;
+    const shouldAutoBlock = (wsMeta?.autoBlockEnabled ?? true) && (scored.score >= autoBlockThreshold || scored.verdict === 'FRAUD');
+
+    if (shouldAutoBlock && ip) {
+      // 1. Ingestion-level Block in Postgres & Redis
+      void this.prisma.blockedIp.upsert({
+        where: { workspaceId_ip: { workspaceId, ip } },
+        create: { workspaceId, ip, reason: `Auto-Pilot: ${scored.topReason || 'Fraud Score >= 75'}`, blockedBy: 'SYSTEM_AUTOPILOT' },
+        update: { reason: `Auto-Pilot: ${scored.topReason || 'Fraud Score >= 75'}` },
+      }).then(() => this.blocklist.block(workspaceId, ip)).catch(() => {});
+
+      // 2. Google Ads API Automated Campaign IP Exclusion
+      void this.googleAds.excludeIp(workspaceId, ip, scored.topReason).catch(() => {});
+
+      // 3. Meta Conversions API (CAPI) Lead Disavowal
+      if (scored.clickIds?.fbclid) {
+        void this.metaCapi.reportFraudClick(workspaceId, {
+          ip,
+          userAgent: ua,
+          url: p.u,
+          fbclid: scored.clickIds.fbclid,
+          score: scored.score,
+          reason: scored.topReason,
+        }).catch(() => {});
+      }
+    }
+
     return res.json({ id: event.id });
   }
 

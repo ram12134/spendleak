@@ -31,6 +31,21 @@ model Workspace {
   domain      String?      // company website
   trackingKey String       @unique // public key embedded in snippet
   estCpcInr   Float        @default(15) // used for leak estimation
+
+  // Auto-Pilot Protection Settings
+  autoBlockEnabled   Boolean   @default(true)
+  autoBlockThreshold Int       @default(75)
+
+  // Google Ads API Credentials & Auto-Sync
+  googleCustomerId   String?
+  googleRefreshToken String?
+  googleSyncActive   Boolean   @default(false)
+
+  // Meta Ads API Credentials & CAPI Disavowal
+  metaPixelId        String?
+  metaAccessToken    String?
+  metaSyncActive     Boolean   @default(false)
+
   createdAt   DateTime     @default(now())
   memberships Membership[]
   invites     Invite[]
