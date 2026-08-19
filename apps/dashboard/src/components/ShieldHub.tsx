@@ -134,7 +134,7 @@ export function ShieldHub({ workspace, onSave }: { workspace: any; onSave?: () =
       {/* Ad Platform Integrations Grid */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 16 }}>
         {/* Google Ads */}
-        <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
               <span style={{ fontSize: 24 }}>🔍</span>
@@ -143,23 +143,51 @@ export function ShieldHub({ workspace, onSave }: { workspace: any; onSave?: () =
                 <span style={{ fontSize: 12, color: 'var(--muted)' }}>Search, Display & PMax Campaigns</span>
               </div>
             </div>
-            <span className="badge" style={{ background: 'rgba(61, 255, 154, 0.15)', color: 'var(--organic)' }}>
-              CONNECTED
+            <span className="badge" style={{
+              background: googleConnected ? 'rgba(61, 255, 154, 0.15)' : 'rgba(255, 255, 255, 0.08)',
+              color: googleConnected ? 'var(--organic)' : 'var(--muted)',
+            }}>
+              {googleConnected ? 'CONNECTED' : 'PENDING'}
             </span>
           </div>
           <p style={{ fontSize: 12, color: 'var(--muted)', margin: 0 }}>
             Automatically syncs flagged fraud IPs directly into your Google Ads Campaign IP Exclusion List (<code style={{ color: 'var(--paid)' }}>campaign.ip_exclusions</code>).
           </p>
-          <div style={{ marginTop: 'auto', paddingTop: 10, borderTop: '1px solid var(--line)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: 12, color: '#94a3b8' }}>Sync latency: <strong>&lt; 2.5s</strong></span>
-            <button className="ghost" style={{ fontSize: 12, padding: '4px 10px' }} onClick={() => setGoogleConnected(!googleConnected)}>
-              {googleConnected ? 'Re-authorize' : 'Connect'}
+
+          <div className="field" style={{ margin: 0 }}>
+            <label style={{ fontSize: 12 }}>Google Ads Customer ID (10 digits)</label>
+            <input
+              placeholder="e.g. 123-456-7890"
+              value={googleCustomerId}
+              onChange={(e) => setGoogleCustomerId(e.target.value)}
+              className="mono"
+              style={{ fontSize: 13 }}
+            />
+          </div>
+
+          <div style={{ marginTop: 'auto', paddingTop: 10, borderTop: '1px solid var(--line)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+            <button
+              className="primary"
+              style={{ fontSize: 12, padding: '6px 12px' }}
+              onClick={async () => {
+                try {
+                  const { url } = await api.getGoogleAdsAuthUrl(workspace.id);
+                  if (url) window.location.href = url;
+                } catch (e: any) {
+                  alert(e.message || 'Google Ads OAuth credentials not configured on server.');
+                }
+              }}
+            >
+              ⚡ Link Google Ads Account
+            </button>
+            <button className="ghost" style={{ fontSize: 12, padding: '6px 10px' }} onClick={handleSave} disabled={busy}>
+              {busy ? 'Saving…' : 'Save ID'}
             </button>
           </div>
         </div>
 
         {/* Meta Ads (Facebook & Instagram) */}
-        <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
               <span style={{ fontSize: 24 }}>♾️</span>
@@ -168,17 +196,32 @@ export function ShieldHub({ workspace, onSave }: { workspace: any; onSave?: () =
                 <span style={{ fontSize: 12, color: 'var(--muted)' }}>Meta CAPI & Pixel Disavowal</span>
               </div>
             </div>
-            <span className="badge" style={{ background: 'rgba(61, 255, 154, 0.15)', color: 'var(--organic)' }}>
-              CONNECTED
+            <span className="badge" style={{
+              background: metaConnected && metaPixelId ? 'rgba(61, 255, 154, 0.15)' : 'rgba(255, 255, 255, 0.08)',
+              color: metaConnected && metaPixelId ? 'var(--organic)' : 'var(--muted)',
+            }}>
+              {metaConnected && metaPixelId ? 'CONNECTED' : 'PENDING'}
             </span>
           </div>
           <p style={{ fontSize: 12, color: 'var(--muted)', margin: 0 }}>
             Fires negative quality signals via Meta Conversions API (CAPI) to prevent algorithm lookalike audience poisoning.
           </p>
-          <div style={{ marginTop: 'auto', paddingTop: 10, borderTop: '1px solid var(--line)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: 12, color: '#94a3b8' }}>Audience protection: <strong>100%</strong></span>
-            <button className="ghost" style={{ fontSize: 12, padding: '4px 10px' }} onClick={() => setMetaConnected(!metaConnected)}>
-              {metaConnected ? 'Re-authorize' : 'Connect'}
+
+          <div className="field" style={{ margin: 0 }}>
+            <label style={{ fontSize: 12 }}>Meta Pixel ID</label>
+            <input
+              placeholder="e.g. 987654321012345"
+              value={metaPixelId}
+              onChange={(e) => setMetaPixelId(e.target.value)}
+              className="mono"
+              style={{ fontSize: 13 }}
+            />
+          </div>
+
+          <div style={{ marginTop: 'auto', paddingTop: 10, borderTop: '1px solid var(--line)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+            <span style={{ fontSize: 12, color: '#94a3b8' }}>Audience protection: <strong>Active</strong></span>
+            <button className="primary" style={{ fontSize: 12, padding: '6px 12px' }} onClick={handleSave} disabled={busy}>
+              {busy ? 'Saving…' : 'Save Meta Pixel'}
             </button>
           </div>
         </div>

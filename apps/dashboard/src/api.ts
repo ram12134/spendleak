@@ -76,6 +76,13 @@ export const api = {
   grantSuperAdmin: (email: string) => req('/v1/superadmin/grant', { method: 'POST', body: JSON.stringify({ email }) }),
   revokeSuperAdmin: (email: string) => req('/v1/superadmin/revoke', { method: 'POST', body: JSON.stringify({ email }) }),
   superAdminOverview: () => req('/v1/superadmin/overview'),
+
+  // Integrations Endpoints
+  getGoogleAdsAuthUrl: (workspaceId: string) => req(`/integrations/google-ads/auth-url?workspaceId=${workspaceId}`),
+  updateGoogleAdsConfig: (b: { workspaceId: string; customerId: string; syncActive?: boolean }) =>
+    req('/integrations/google-ads/config', { method: 'POST', body: JSON.stringify(b) }, b.workspaceId),
+  updateMetaConfig: (b: { workspaceId: string; pixelId: string; accessToken: string; syncActive?: boolean }) =>
+    req('/integrations/meta/config', { method: 'POST', body: JSON.stringify(b) }, b.workspaceId),
 };
 
 export const apiOrigin = API || (typeof window !== 'undefined' ? window.location.origin : '');
