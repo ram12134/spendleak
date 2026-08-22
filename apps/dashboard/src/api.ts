@@ -83,6 +83,8 @@ export const api = {
     req('/integrations/google-ads/config', { method: 'POST', body: JSON.stringify(b) }, b.workspaceId),
   updateMetaConfig: (b: { workspaceId: string; pixelId: string; accessToken: string; syncActive?: boolean }) =>
     req('/integrations/meta/config', { method: 'POST', body: JSON.stringify(b) }, b.workspaceId),
+  testMetaConnection: (b: { workspaceId: string; pixelId: string; accessToken: string }) =>
+    req('/integrations/meta/test-connection', { method: 'POST', body: JSON.stringify(b) }, b.workspaceId),
 };
 
 export const apiOrigin = API || (typeof window !== 'undefined' ? window.location.origin : '');

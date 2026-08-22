@@ -6,13 +6,27 @@ export function ShieldHub({ workspace, onSave }: { workspace: any; onSave?: () =
   const [threshold, setThreshold] = useState(workspace?.autoBlockThreshold ?? 75);
   const [burstLimit, setBurstLimit] = useState(3);
   const [savedMsg, setSavedMsg] = useState('');
-  const [googleConnected, setGoogleConnected] = useState(workspace?.googleSyncActive ?? true);
+  
+  // Google Ads state
+  const [googleConnected, setGoogleConnected] = useState(
+    Boolean(workspace?.googleSyncActive || workspace?.googleRefreshToken || workspace?.googleCustomerId)
+  );
   const [googleCustomerId, setGoogleCustomerId] = useState(workspace?.googleCustomerId || '');
-  const [metaConnected, setMetaConnected] = useState(workspace?.metaSyncActive ?? true);
+  const [googleMsg, setGoogleMsg] = useState('');
+  const [googleBusy, setGoogleBusy] = useState(false);
+
+  // Meta CAPI state
+  const [metaConnected, setMetaConnected] = useState(
+    Boolean(workspace?.metaSyncActive || workspace?.metaPixelId)
+  );
   const [metaPixelId, setMetaPixelId] = useState(workspace?.metaPixelId || '');
+  const [metaAccessToken, setMetaAccessToken] = useState(workspace?.metaAccessToken || '');
+  const [metaBusy, setMetaBusy] = useState(false);
+  const [metaMsg, setMetaMsg] = useState('');
+
   const [busy, setBusy] = useState(false);
 
-  const handleSave = async () => {
+  const handleSaveRules = async () => {
     if (!workspace?.id) return;
     setBusy(true);
     setSavedMsg('');
@@ -20,10 +34,6 @@ export function ShieldHub({ workspace, onSave }: { workspace: any; onSave?: () =
       await api.renameWorkspace(workspace.id, {
         autoBlockEnabled: autoBlock,
         autoBlockThreshold: threshold,
-        googleSyncActive: googleConnected,
-        googleCustomerId: googleCustomerId.trim() || undefined,
-        metaSyncActive: metaConnected,
-        metaPixelId: metaPixelId.trim() || undefined,
       });
       setSavedMsg('✓ Auto-Pilot rules saved & active');
       setTimeout(() => setSavedMsg(''), 3500);
@@ -32,6 +42,76 @@ export function ShieldHub({ workspace, onSave }: { workspace: any; onSave?: () =
       setSavedMsg(err.message || 'Could not save rules');
     } finally {
       setBusy(false);
+    }
+  };
+
+  const handleSaveGoogle = async () => {
+    if (!workspace?.id) return;
+    setGoogleBusy(true);
+    setGoogleMsg('');
+    try {
+      const cleanId = googleCustomerId.trim();
+      const isActive = Boolean(cleanId || workspace?.googleRefreshToken);
+      await api.renameWorkspace(workspace.id, {
+        googleCustomerId: cleanId || undefined,
+        googleSyncActive: isActive,
+      });
+      setGoogleConnected(isActive);
+      setGoogleMsg(cleanId ? '✓ Google Ads Customer ID Saved & Connected' : 'Google Ads Config Updated');
+      setTimeout(() => setGoogleMsg(''), 4000);
+      if (onSave) onSave();
+    } catch (err: any) {
+      setGoogleMsg(err.message || 'Could not save Google Ads ID');
+    } finally {
+      setGoogleBusy(false);
+    }
+  };
+
+  const handleSaveMeta = async () => {
+    if (!workspace?.id) return;
+    setMetaBusy(true);
+    setMetaMsg('');
+    try {
+      const cleanPixel = metaPixelId.trim();
+      const cleanToken = metaAccessToken.trim();
+      const isActive = Boolean(cleanPixel);
+      await api.renameWorkspace(workspace.id, {
+        metaPixelId: cleanPixel || undefined,
+        metaAccessToken: cleanToken || undefined,
+        metaSyncActive: isActive,
+      });
+      setMetaConnected(isActive);
+      setMetaMsg(cleanPixel ? '✓ Meta Pixel Saved & Shield Connected' : 'Meta Config Cleared');
+      setTimeout(() => setMetaMsg(''), 4000);
+      if (onSave) onSave();
+    } catch (err: any) {
+      setMetaMsg(err.message || 'Could not save Meta Pixel');
+    } finally {
+      setMetaBusy(false);
+    }
+  };
+
+  const handleVerifyMeta = async () => {
+    if (!workspace?.id || !metaPixelId.trim() || !metaAccessToken.trim()) {
+      setMetaMsg('Please enter both Meta Pixel ID and Access Token');
+      return;
+    }
+    setMetaBusy(true);
+    setMetaMsg('');
+    try {
+      const res = await api.testMetaConnection({
+        workspaceId: workspace.id,
+        pixelId: metaPixelId.trim(),
+        accessToken: metaAccessToken.trim(),
+      });
+      setMetaConnected(true);
+      setMetaMsg(`✓ Verified: ${res.name || 'Pixel ' + res.id}`);
+      setTimeout(() => setMetaMsg(''), 4000);
+      if (onSave) onSave();
+    } catch (e: any) {
+      setMetaMsg(e.message || 'Meta CAPI Verification failed');
+    } finally {
+      setMetaBusy(false);
     }
   };
 
@@ -65,7 +145,7 @@ export function ShieldHub({ workspace, onSave }: { workspace: any; onSave?: () =
               Auto-Pilot Ad Fraud Shield: {autoBlock ? 'ACTIVE' : 'PAUSED'}
             </h2>
             <p style={{ margin: 0, color: 'var(--muted)', fontSize: 13 }}>
-              Automatically detects and pushes fraud IPs to Google Ads campaign exclusions in under 2 seconds.
+              Automatically detects and pushes fraud exclusions to Google Ads and Meta CAPI in real time.
             </p>
           </div>
         </div>
@@ -126,7 +206,9 @@ export function ShieldHub({ workspace, onSave }: { workspace: any; onSave?: () =
         </div>
 
         <div style={{ marginTop: 20, paddingTop: 16, borderTop: '1px solid var(--line)', display: 'flex', gap: 12, alignItems: 'center' }}>
-          <button className="primary" onClick={handleSave}>Save Defense Rules</button>
+          <button className="primary" onClick={handleSaveRules} disabled={busy}>
+            {busy ? 'Saving…' : 'Save Defense Rules'}
+          </button>
           {savedMsg && <span style={{ color: 'var(--organic)', fontSize: 13, fontWeight: 600 }}>{savedMsg}</span>}
         </div>
       </div>
@@ -144,10 +226,10 @@ export function ShieldHub({ workspace, onSave }: { workspace: any; onSave?: () =
               </div>
             </div>
             <span className="badge" style={{
-              background: googleConnected ? 'rgba(61, 255, 154, 0.15)' : 'rgba(255, 255, 255, 0.08)',
-              color: googleConnected ? 'var(--organic)' : 'var(--muted)',
+              background: googleConnected || Boolean(googleCustomerId.trim()) ? 'rgba(61, 255, 154, 0.15)' : 'rgba(255, 255, 255, 0.08)',
+              color: googleConnected || Boolean(googleCustomerId.trim()) ? 'var(--organic)' : 'var(--muted)',
             }}>
-              {googleConnected ? 'CONNECTED' : 'PENDING'}
+              {googleConnected || Boolean(googleCustomerId.trim()) ? 'CONNECTED' : 'PENDING'}
             </span>
           </div>
           <p style={{ fontSize: 12, color: 'var(--muted)', margin: 0 }}>
@@ -180,10 +262,15 @@ export function ShieldHub({ workspace, onSave }: { workspace: any; onSave?: () =
             >
               ⚡ Link Google Ads Account
             </button>
-            <button className="ghost" style={{ fontSize: 12, padding: '6px 10px' }} onClick={handleSave} disabled={busy}>
-              {busy ? 'Saving…' : 'Save ID'}
+            <button className="ghost" style={{ fontSize: 12, padding: '6px 10px' }} onClick={handleSaveGoogle} disabled={googleBusy}>
+              {googleBusy ? 'Saving…' : 'Save ID'}
             </button>
           </div>
+          {googleMsg && (
+            <span style={{ fontSize: 12, color: googleMsg.startsWith('✓') ? 'var(--organic)' : 'var(--leak)', fontWeight: 600 }}>
+              {googleMsg}
+            </span>
+          )}
         </div>
 
         {/* Meta Ads (Facebook & Instagram) */}
@@ -193,18 +280,18 @@ export function ShieldHub({ workspace, onSave }: { workspace: any; onSave?: () =
               <span style={{ fontSize: 24 }}>♾️</span>
               <div>
                 <strong style={{ fontSize: 15, display: 'block' }}>Meta Ads Algorithm Shield</strong>
-                <span style={{ fontSize: 12, color: 'var(--muted)' }}>Meta CAPI & Pixel Disavowal</span>
+                <span style={{ fontSize: 12, color: 'var(--muted)' }}>Meta Conversions API (CAPI) Disavowal</span>
               </div>
             </div>
             <span className="badge" style={{
-              background: metaConnected && metaPixelId ? 'rgba(61, 255, 154, 0.15)' : 'rgba(255, 255, 255, 0.08)',
-              color: metaConnected && metaPixelId ? 'var(--organic)' : 'var(--muted)',
+              background: metaConnected || Boolean(metaPixelId.trim()) ? 'rgba(61, 255, 154, 0.15)' : 'rgba(255, 255, 255, 0.08)',
+              color: metaConnected || Boolean(metaPixelId.trim()) ? 'var(--organic)' : 'var(--muted)',
             }}>
-              {metaConnected && metaPixelId ? 'CONNECTED' : 'PENDING'}
+              {metaConnected || Boolean(metaPixelId.trim()) ? 'CONNECTED' : 'PENDING'}
             </span>
           </div>
           <p style={{ fontSize: 12, color: 'var(--muted)', margin: 0 }}>
-            Fires negative quality signals via Meta Conversions API (CAPI) to prevent algorithm lookalike audience poisoning.
+            Automatically dispatches server-side negative quality signals to Meta CAPI to stop Meta from targeting bot lookalikes.
           </p>
 
           <div className="field" style={{ margin: 0 }}>
@@ -218,12 +305,42 @@ export function ShieldHub({ workspace, onSave }: { workspace: any; onSave?: () =
             />
           </div>
 
+          <div className="field" style={{ margin: 0 }}>
+            <label style={{ fontSize: 12 }}>Conversions API Access Token (Optional for CAPI test)</label>
+            <input
+              type="password"
+              placeholder="e.g. EAAG... (Conversions API Token)"
+              value={metaAccessToken}
+              onChange={(e) => setMetaAccessToken(e.target.value)}
+              className="mono"
+              style={{ fontSize: 13 }}
+            />
+          </div>
+
           <div style={{ marginTop: 'auto', paddingTop: 10, borderTop: '1px solid var(--line)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-            <span style={{ fontSize: 12, color: '#94a3b8' }}>Audience protection: <strong>Active</strong></span>
-            <button className="primary" style={{ fontSize: 12, padding: '6px 12px' }} onClick={handleSave} disabled={busy}>
-              {busy ? 'Saving…' : 'Save Meta Pixel'}
+            {metaAccessToken.trim() ? (
+              <button
+                className="primary"
+                style={{ fontSize: 12, padding: '6px 12px' }}
+                onClick={handleVerifyMeta}
+                disabled={metaBusy}
+              >
+                {metaBusy ? 'Verifying…' : '⚡ Connect & Verify Meta CAPI'}
+              </button>
+            ) : (
+              <button className="primary" style={{ fontSize: 12, padding: '6px 12px' }} onClick={handleSaveMeta} disabled={metaBusy}>
+                {metaBusy ? 'Saving…' : 'Save Meta Pixel'}
+              </button>
+            )}
+            <button className="ghost" style={{ fontSize: 12, padding: '6px 10px' }} onClick={handleSaveMeta} disabled={metaBusy}>
+              Save
             </button>
           </div>
+          {metaMsg && (
+            <span style={{ fontSize: 12, color: metaMsg.startsWith('✓') ? 'var(--organic)' : 'var(--leak)', fontWeight: 600 }}>
+              {metaMsg}
+            </span>
+          )}
         </div>
       </div>
     </div>

@@ -81,16 +81,20 @@ export class FraudService {
     const reasons: string[] = [];
     let score = 0;
 
+    // Extract flat or nested telemetry fields
+    const gpuRaw = String(p.gpu || (p as any)?.g?.renderer || (p as any)?.g?.vendor || '');
+    const wdRaw = Boolean(p.wd || (p as any)?.f?.wd || (p as any)?.f?.webdriver);
+
     // 1. WebGL Software / Headless GPU Detection (SwiftShader / llvmpipe / Mesa)
-    const gpuLower = (p.gpu || '').toLowerCase();
+    const gpuLower = gpuRaw.toLowerCase();
     if (/swiftshader|llvmpipe|softpipe|mesa offscreen|virtualbox|vmware/.test(gpuLower)) {
-      signals.virtualGpu = p.gpu;
+      signals.virtualGpu = gpuRaw;
       score += 45;
-      reasons.push(`Virtual Software GPU (${p.gpu})`);
+      reasons.push(`Virtual Software GPU (${gpuRaw})`);
     }
 
     // 2. Automation / Headless Webdriver
-    if (p.wd) {
+    if (wdRaw) {
       signals.webdriver = true;
       score += 40;
       reasons.push('Headless Webdriver Active');

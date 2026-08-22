@@ -122,4 +122,36 @@ export class IntegrationsController {
     });
     return { ok: true, metaPixelId: ws.metaPixelId, metaSyncActive: ws.metaSyncActive };
   }
+
+  /**
+   * Tests and validates Meta Pixel ID and Access Token against Meta Graph API.
+   */
+  @Post('meta/test-connection')
+  @UseGuards(JwtAuthGuard, WorkspaceGuard)
+  @RequirePermissions('workspace.manage')
+  async testMetaConnection(
+    @Body() body: { workspaceId: string; pixelId: string; accessToken: string },
+  ) {
+    if (!body.pixelId?.trim() || !body.accessToken?.trim()) {
+      throw new BadRequestException('Meta Pixel ID and Access Token are required');
+    }
+    try {
+      const res = await fetch(`https://graph.facebook.com/v19.0/${body.pixelId.trim()}?access_token=${encodeURIComponent(body.accessToken.trim())}`);
+      const data = await res.json();
+      if (!res.ok || data.error) {
+        throw new Error(data.error?.message || `Meta Graph API error (${res.status})`);
+      }
+      await this.prisma.workspace.update({
+        where: { id: body.workspaceId },
+        data: {
+          metaPixelId: body.pixelId.trim(),
+          metaAccessToken: body.accessToken.trim(),
+          metaSyncActive: true,
+        },
+      });
+      return { ok: true, name: data.name || 'Verified Pixel', id: data.id };
+    } catch (err: any) {
+      throw new BadRequestException(`Meta CAPI Verification Failed: ${err.message}`);
+    }
+  }
 }
